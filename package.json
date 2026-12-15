@@ -1,0 +1,14 @@
+{
+  "name": "dream-star-quest",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "梦星大冒险 · Fixed-step Canvas platformer and P1 integration playground",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
