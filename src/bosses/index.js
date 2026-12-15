@@ -1,109 +1,182 @@
-// W3 replacement boundary. A compact warn → attack → recover cycle for each arena.
+import { ABILITIES } from '../config/constants.js';
 import { clamp, countdown, createBody } from '../engine/physics.js';
+import { airship } from './airship.js';
+import { createArena } from './choreography.js';
+import { king } from './king.js';
+import { penguin } from './penguin.js';
+import { tree } from './tree.js';
 
 const roster = {
-  tree_elder: ['贪吃巨树长老', 12, 2, 'boss_tree_p1', 'boss_tree_p2'],
-  clockwork_penguin: ['发条魔术企鹅', 14, 2, 'boss_penguin', 'boss_penguin'],
-  steam_airship: ['蒸汽齿轮飞艇舰长', 12, 2, 'boss_airship', 'boss_airship'],
-  star_hammer_king: ['星锤大王', 21, 3, 'boss_king_p1', 'boss_king_p3'],
+  tree_elder: tree,
+  clockwork_penguin: penguin,
+  steam_airship: airship,
+  star_hammer_king: king,
 };
+const STAGGER_THRESHOLD = 8;
+const STUN_TIME = 1.35;
+const pink = '#ff59ad';
 
 export function createBossEncounter(bossId, ctx) {
   if (!Object.hasOwn(roster, bossId)) throw new RangeError('Unknown boss ' + bossId);
-  const [name, hp, phaseCount, first, last] = roster[bossId];
-  const { x: left, w } = ctx.level.arena;
-  const flying = bossId === 'steam_airship';
+  const spec = roster[bossId];
+  const bounds = ctx.level.arena;
+  // The arena's permanent entrance is also the height reference after a floor swap.
+  const floor = bounds.spawn ? bounds.spawn.y + 52 : bounds.y + bounds.h - 136;
+  const [w, h] = spec.size;
+  const x = spec.home ? bounds.x + bounds.w * spec.home - w / 2 : bounds.x + bounds.w - 320;
   const body = createBody({
-    id: bossId, name, hp, maxHp: hp, phase: 1, phaseCount, facing: -1,
-    x: left + w - 320, y: flying ? 299 : 386, w: 174, h: 198, spriteKey: first,
-    anchor: flying ? 'center' : 'bottom-center', stagger: 0, state: 'recover', stunned: 0,
+    id: bossId, name: spec.name, x, y: floor - h - (spec.altitude ?? 0), w, h,
+    hp: spec.hp, maxHp: spec.hp, phase: 1, phaseCount: spec.sprites.length, stagger: 0, stunned: 0,
+    state: 'recover', spriteKey: spec.sprites[0], anchor: spec.anchor ?? 'bottom-center',
+    facing: -1, onGround: !spec.altitude,
   });
+  const arena = createArena(ctx, body, bounds, floor);
+  const pattern = spec.choreograph(arena);
   const telegraphs = [];
-  let time = 0, delay = 0.55, attack = 0, warning = 0;
+  const attacks = new Map();
+  let disposed = false, time = 0, elapsed = 0, delay = 0.54, next = 0, move = null;
 
-  function takeHit(hit) {
-    if (body.hp <= 0) return false;
-    body.hp = Math.max(0, body.hp - hit.damage);
-    body.hitFlash = 0.13;
-    body.stagger += hit.stagger ?? 1;
-    if (body.stagger >= 8) {
-      body.stagger = 0; body.stunned = 1.25;
-      body.state = 'stunned'; telegraphs.length = 0;
+  function spawn(projectile, bounce = false) {
+    const live = ctx.spawnProjectile({ team: 'hostile', ...projectile });
+    if (live && typeof live === 'object') attacks.set(live, bounce);
+  }
+
+  function hitbox(spec) {
+    const live = ctx.spawnHitbox({ team: 'hostile', canInhale: false, ...spec });
+    if (live && typeof live === 'object') attacks.set(live, false);
+  }
+
+  function retireAttacks(keepPink = false) {
+    for (const attack of attacks.keys()) {
+      if (keepPink && attack.isPinkParry) continue;
+      attack.dead = true;
+      attacks.delete(attack);
     }
-    const phase = Math.min(phaseCount, 1 + Math.floor((hp - body.hp) * phaseCount / hp));
-    if (phase !== body.phase && body.hp) {
-      body.phase = phase;
-      body.spriteKey = phase === phaseCount ? last : first;
-      ctx.shake(8, 0.26);
-      if (bossId === 'star_hammer_king' && phase === 3) {
-        ctx.setArenaPlatforms([0, 1, 2].map(i => ({
-          id: 'raft-' + i, kind: 'moving', oneWay: true, w: 270, h: 43,
-          x: left + 275 + i * 341, y: 545,
-          motion: { dx: 24, dy: 38, period: 3.2 + i / 2 },
-        })));
+  }
+
+  function updateAttacks(dt) {
+    for (const [attack, bounce] of attacks) {
+      if (attack.dead || attack.ttl <= 0) attacks.delete(attack);
+      else if (bounce && attack.y + attack.h + (attack.vy + attack.gravity * dt) * dt >= floor) {
+        attack.vy = -226;
       }
     }
+  }
+
+  function recover(seconds) {
+    telegraphs.length = 0;
+    move = null;
+    delay = seconds;
+    body.state = 'recover';
+  }
+
+  function takeHit(hit) {
+    if (disposed || body.hp <= 0 || !Number.isFinite(hit.damage) || hit.damage <= 0) return false;
+    body.hp = clamp(body.hp - hit.damage, 0, body.maxHp);
+    body.hitFlash = 0.13;
+    if (body.hp === 0) {
+      recover(0);
+      retireAttacks();
+      body.state = 'defeated';
+      body.stunned = body.stagger = 0;
+      return true;
+    }
+
+    const phase = Math.min(body.phaseCount, 1 + Math.floor((body.maxHp - body.hp) * body.phaseCount / body.maxHp));
+    if (phase !== body.phase) {
+      body.phase = phase;
+      body.spriteKey = spec.sprites[phase - 1];
+      next = 0;
+      recover(0.72);
+      retireAttacks(true);
+      ctx.burst(arena.centerX(), body.y + body.h / 2, spec.color, 24, 245);
+      ctx.shake(8, 0.26);
+      pattern.transition?.(phase);
+    }
+
+    const impact = Number.isFinite(hit.stagger) ? Math.max(0, hit.stagger) : 1;
+    // Tier II strikes carry more damage. Honor higher explicit stagger values too.
+    const heavy = hit.tag === 'hammer' ? Math.min(4, hit.damage) :
+      ABILITIES.includes(hit.tag) && hit.damage >= 3 ? 2 : 0;
+    body.stagger += Math.max(impact, heavy);
+    if (body.stagger >= STAGGER_THRESHOLD) {
+      recover(0.65);
+      retireAttacks(true);
+      body.stagger = 0;
+      body.stunned = STUN_TIME;
+      ctx.burst(arena.centerX(), body.y + 18, pink, 19, 210);
+      ctx.shake(4, 0.18);
+    }
+    if (body.stunned) body.state = 'stunned';
     return true;
   }
 
-  function warn() {
+  function beginMove() {
+    const moves = pattern.phases[body.phase - 1];
+    body.facing = arena.aim();
+    move = moves[next]();
+    next = (next + 1) % moves.length;
+    move.beats.sort((a, b) => a.at - b.at);
+    move.duration ??= move.beats.at(-1).at + 0.18;
+    elapsed = 0;
     body.state = 'warn';
-    warning = delay = 1 - body.phase * 0.085;
-    const pink = attack % 2 === 0;
-    const line = clamp(ctx.player.x - 43, left, left + w - 145);
-    if (pink) {
-      const right = body.facing > 0;
-      telegraphs.push({ kind: 'pink', x: right ? body.x + body.w : left,
-        y: 472, w: right ? left + w - body.x - body.w : body.x - left, h: 57, progress: 0 });
-    } else {
-      const count = bossId === 'clockwork_penguin' || body.phase === 3 ? 3 : 1;
-      for (let i = 0; i < count; i++) telegraphs.push({
-        kind: 'column', x: clamp(line + [0, 256, -256][i], left, left + w - 124),
-        y: 155, w: 124, h: 429, progress: 0,
-      });
-    }
+    move.start?.();
   }
 
-  function fire() {
-    for (const t of telegraphs) {
-      if (t.kind === 'pink') {
-        const dir = t.x === left ? -1 : 1;
-        ctx.spawnProjectile({ team: 'hostile', tag: 'star', isPinkParry: true,
-          x: dir < 0 ? t.x + t.w - 56 : t.x, y: t.y, w: 57, h: 57,
-          vx: dir * (238 + body.phase * 26), ttl: 5 });
-      } else ctx.spawnHitbox({ team: 'hostile', tag: 'neutral', damage: 1,
-        x: t.x, y: t.y, w: t.w, h: t.h, ttl: 0.25, pierce: true });
-    }
+  function advanceMove() {
+    move.pose?.(elapsed);
     telegraphs.length = 0;
-    attack++;
-    body.state = 'recover';
-    delay = 1.2 - 0.12 * body.phase;
+    for (const cue of move.beats) {
+      if (cue.fired) continue;
+      const until = cue.at - elapsed;
+      if (until <= 1e-8) {
+        cue.fired = true;
+        body.state = 'active';
+        for (const { fire } of cue.attacks) fire(spawn, hitbox);
+        cue.effect?.();
+      } else if (until <= cue.lead + 1e-8) {
+        const progress = clamp(1 - until / cue.lead, 0, 1);
+        for (const { mark } of cue.attacks) telegraphs.push({ ...mark, progress });
+      }
+    }
+    if (elapsed >= move.duration - 1e-8) recover(move.recovery);
   }
 
   function update(dt) {
+    body.prevX = body.x;
+    body.prevY = body.y;
+    if (disposed || body.hp === 0 || dt <= 0) return;
     time += dt;
-    body.prevX = body.x; body.prevY = body.y;
     body.hitFlash = countdown(body.hitFlash, dt);
-    if (bossId === 'star_hammer_king' && body.phase === 3) {
-      const raft = ctx.level.platforms.find(t => t.id === 'raft-2');
-      if (raft) { body.x = raft.x + (raft.w - body.w) / 2; body.y = raft.y - body.h; }
-    }
+    body.invulnerable = countdown(body.invulnerable, dt);
+    updateAttacks(dt);
+    const wobble = Math.sin(time * (body.stunned ? 23 : 5));
+    body.scaleX = 1 + wobble * (body.stunned ? 0.14 : 0.025);
+    body.scaleY = 2 - body.scaleX;
     if (body.stunned) {
       body.stunned = countdown(body.stunned, dt);
-      if (!body.stunned) { body.state = 'recover'; delay = 0.4; }
+      body.vx = body.vy = 0;
+      if (!body.stunned) body.state = 'recover';
       return;
     }
-    if (body.state !== 'warn') body.facing = ctx.player.x < body.x ? -1 : 1;
-    if (flying) body.y = 303 + Math.sin(time * 1.9) * 65;
-    if (bossId === 'clockwork_penguin') body.x = left + 855 + Math.sin(time * 1.3) * 178;
-    body.scaleX = 1 + Math.sin(time * 4) * 0.023;
-    body.scaleY = 2 - body.scaleX;
-    delay = countdown(delay, dt);
-    for (const t of telegraphs) t.progress = 1 - delay / warning;
-    if (delay === 0) {
-      if (body.state === 'warn') fire();
-      else warn();
+
+    pattern.motion?.(dt, move);
+    if (move) elapsed += dt;
+    else {
+      delay = countdown(delay, dt);
+      if (!delay) beginMove();
     }
+    if (move) advanceMove();
+    body.vx = (body.x - body.prevX) / dt;
+    body.vy = (body.y - body.prevY) / dt;
   }
-  return { body, telegraphs, update, takeHit, dispose() { telegraphs.length = 0; } };
+
+  function dispose() {
+    disposed = true;
+    telegraphs.length = 0;
+    move = null;
+    retireAttacks();
+  }
+
+  return { body, telegraphs, update, takeHit, dispose };
 }
