@@ -536,3 +536,21 @@ test('defeat hook feeds effects and only repeatable ability donors return after 
   g.step();
   assert.ok(!donor.dead && donor.hp === 3);
 });
+
+test('the repeatable furnace donor respawns with its authored collision geometry at the rim', () => {
+  const g = start('stage3');
+  const donor = g.level.enemies.find(e => e.id === 'furnace-donor');
+  const rim = g.level.platforms.find(t => t.id === 'furnace-rim');
+  const geometry = ({ w, h, homeX, homeY, y, prevY }) => ({ w, h, homeX, homeY, y, prevY });
+  const initial = geometry(donor);
+  assert.equal(donor.y + donor.h, rim.y);
+
+  donor.y += 30;
+  donor.prevY += 20;
+  g.removeEnemy(donor, 'iceBlock');
+  advance(g, 300);
+
+  assert.equal(donor.dead, false);
+  assert.deepEqual(geometry(donor), initial);
+  assert.equal(donor.y + donor.h, rim.y);
+});

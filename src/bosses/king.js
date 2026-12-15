@@ -123,7 +123,7 @@ export const king = {
     return {
       phases: [[hammerSlam], [astralPillars, diagonalRain], [judgementPillars, pinkRibbon]],
       transition(phase) { if (phase === 3) ride.transform(); },
-      motion(dt, move) {
+      support(dt, move) {
         if (body.phase === 3) ride.update(dt);
         else if (!move) {
           body.y = approach(body.y, ground, 375 * dt);

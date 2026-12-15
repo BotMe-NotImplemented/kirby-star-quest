@@ -164,6 +164,7 @@ export function updateEnemies(dt, ctx) {
       e.respawnIn = countdown(e.respawnIn, dt);
       if (e.respawnIn || Math.abs(player.x - e.homeX) < 250) continue;
       Object.assign(e, enemy(e.id, e.kind, e.homeX, e.homeY + e.h, e.range, {
+        w: e.w, h: e.h, homeY: e.homeY, y: e.homeY, prevY: e.homeY,
         repeatable: true, dead: false, frozen: false, parked: false, shot: null,
       }));
     }

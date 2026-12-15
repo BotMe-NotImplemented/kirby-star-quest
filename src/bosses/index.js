@@ -159,6 +159,7 @@ export function createBossEncounter(bossId, ctx) {
     const wobble = Math.sin(time * (body.stunned ? 23 : 5));
     body.scaleX = 1 + wobble * (body.stunned ? 0.14 : 0.025);
     body.scaleY = 2 - body.scaleX;
+    pattern.support?.(dt, move);
     if (body.stunned) {
       body.stunned = countdown(body.stunned, dt);
       body.vx = body.vy = 0;

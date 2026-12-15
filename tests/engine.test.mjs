@@ -293,6 +293,26 @@ test('pit bubble costs one heart, returns to stable ground with 1.5 s protection
   assert.equal(p.hp, p.maxHearts);
 });
 
+test('a pit rescue cannot sweep a mid-swing melee hitbox across the room', () => {
+  const g = start(), p = g.player;
+  const target = g.level.enemies.find(e => e.id === 'donor');
+  Object.assign(p, { ability: 'hammer', x: 1250, y: 715, vy: 900, onGround: false });
+  g.step(press('action'));
+  assert.ok(g.attacks.some(a => a.follow));
+  assert.equal(p.bubble, null);
+  assert.equal(target.hp, 1);
+  const projectile = g.spawnProjectile({ team: 'player', tag: 'star', x: 3000, y: 350, w: 30, h: 30 });
+
+  g.step();
+  g.step();
+  assert.ok(p.bubble);
+  assert.deepEqual(g.attacks, [projectile]);
+  times(Math.ceil(RULES.rescueDuration / DT), () => g.step());
+  assert.equal(p.bubble, null);
+  g.step();
+  assert.equal(target.hp, 1);
+});
+
 test('a pink stomp destroys the shot, bounces, refills and stops exactly 45 ms of wall time', () => {
   const g = start(), p = g.player;
   Object.assign(p, { y: 363, vy: 345, onGround: false, groundId: null, airPuffsLeft: 0 });
@@ -450,6 +470,30 @@ test('trial uses a separate room and issues exactly one star and one persistent 
   assert.equal(g.usePortal(g.level.portals[0]), false);
 });
 
+test('portal, boss entry and retry synchronize the carried pose before a tick', () => {
+  const g = start(), p = g.player;
+  p.ability = 'sword';
+  p.mouthfulType = 'super_pink_star';
+  const ticks = g.ticks;
+
+  assert.ok(g.usePortal(g.level.portals[0]));
+  assert.equal(p.state, 'mouthful');
+  assert.equal(p.spriteKey, 'kirby_mouthful');
+  assert.ok(g.usePortal(g.level.portals[0]));
+  assert.equal(p.state, 'mouthful');
+  assert.equal(p.spriteKey, 'kirby_mouthful');
+  g.enterBoss();
+  assert.equal(p.state, 'mouthful');
+  assert.equal(p.spriteKey, 'kirby_mouthful');
+  assert.equal(p.mouthfulType, 'super_pink_star');
+
+  assert.ok(g.retry());
+  assert.equal(p.mouthfulType, null);
+  assert.equal(p.state, 'idle');
+  assert.equal(p.spriteKey, 'kirby_sword');
+  assert.equal(g.ticks, ticks);
+});
+
 test('tomato and all four boss doors restore HP; retry resets arena but preserves inventory and stats', () => {
   for (const stage of STAGES) {
     const g = start(stage.id), p = g.player;
@@ -545,6 +589,31 @@ test('key-only keyboards, numpad arrows and modifier changes release the intende
   assert.equal(input.consume().pressed.action, true);
   input.key({ ...key, ctrlKey: true }, false);
   assert.equal(input.consume().released.action, true);
+});
+
+test('numpad and arrow keys hold independent sources across a NumLock change', () => {
+  const input = new Input();
+  const arrow = { key: 'ArrowLeft', code: 'ArrowLeft', preventDefault() {} };
+  const numpad = { ...arrow, code: 'Numpad4' };
+
+  input.key(numpad, true);
+  assert.equal(input.consume().pressed.left, true);
+  input.key(arrow, true);
+  assert.deepEqual(input.consume().pressed, {});
+  input.key(arrow, false);
+  const remaining = input.consume();
+  assert.equal(remaining.held.left, true);
+  assert.deepEqual(remaining.released, {});
+
+  input.key({ ...numpad, key: '4', shiftKey: true }, false);
+  const released = input.consume();
+  assert.deepEqual(released.held, {});
+  assert.equal(released.released.left, true);
+
+  input.key({ key: 'ArrowLeft' }, true);
+  assert.equal(input.consume().held.left, true);
+  input.key({ key: 'ArrowLeft' }, false);
+  assert.equal(input.consume().released.left, true);
 });
 
 test('all 37 frozen PNG mappings match exactly, missing images resolve safely in Node', async () => {

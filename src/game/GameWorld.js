@@ -113,10 +113,8 @@ export class GameWorld {
   }
 
   placePlayer(spawn, ability, hp, mouthful = null) {
-    this.controller.reset(spawn, this.progression.getLoadout());
+    this.controller.reset(spawn, this.progression.getLoadout(), { ability, mouthfulType: mouthful });
     const p = this.player;
-    p.ability = ability;
-    p.mouthfulType = mouthful;
     p.hp = hp ?? p.maxHearts;
     moveBody(p, this.level, 0, 0);
     this.camera.follow(p, this.level, 0, true);
@@ -565,7 +563,10 @@ export class GameWorld {
         this.stageStats.hits++;
         this.audio.play('hurt');
         if (!startRescue(p)) this.defeat();
-        else this.emit('rescue');
+        else {
+          this.attacks = this.attacks.filter(a => !a.follow);
+          this.emit('rescue');
+        }
         return;
       }
       for (const c of r.cannons) {

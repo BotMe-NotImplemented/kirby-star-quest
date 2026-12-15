@@ -42,12 +42,15 @@ export class Input {
     }
   }
 
-  key(event, down) {
+  key(event, down, preventDefault = true) {
     const code = keyCodeFor(event);
-    const action = KEY_MAP[code];
-    if (!action || (down && (event.ctrlKey || event.altKey || event.metaKey))) return false;
-    event.preventDefault();
-    if (!event.repeat) this.set(code, action, down);
+    const physical = event.code;
+    const source = physical && physical !== 'Unidentified' && physical !== 'Process' ? physical : code;
+    if (down && (event.ctrlKey || event.altKey || event.metaKey)) return false;
+    const action = down ? KEY_MAP[code] : this.sources.get(source);
+    if (!action) return false;
+    if (preventDefault) event.preventDefault?.();
+    if (!down || !event.repeat) this.set(source, action, down);
     return true;
   }
 

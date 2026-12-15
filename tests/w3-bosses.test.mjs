@@ -282,6 +282,43 @@ test('a stunned boss takes Super Pink Star damage without extending stun or bank
   assert.equal(body.stagger, 6);
 });
 
+for (const [id, phase, phaseDamage] of [['clockwork_penguin', 2, 9], ['star_hammer_king', 3, 16]]) {
+  test(`${id} completes raft placement and rides the raft through stun recovery`, () => {
+    const encounter = rehearsal(id);
+    const { body, level, telegraphs, releases } = encounter;
+    encounter.takeHit(hit(phaseDamage, 8));
+    assert.equal(body.phase, phase);
+    assert.equal(body.state, 'stunned');
+    assert.equal(level.platforms.length, 3);
+    until(encounter.step, () => body.groundId !== null, 0.7);
+    assert.ok(body.stunned > 0);
+    assert.ok(body.onGround);
+    const raft = level.platforms.find(tile => tile.id === body.groundId);
+
+    function checkSupport() {
+      assert.equal(body.groundId, raft.id);
+      close(body.x + body.w / 2, raft.x + raft.w / 2);
+      close(body.y + body.h, raft.y);
+      assert.equal(telegraphs.length, 0);
+      assert.equal(releases.length, 0);
+      assert.equal(body.stagger, 0);
+    }
+
+    checkSupport();
+    const { x, y } = body;
+    encounter.takeHit(hit(1, 8));
+    until(() => {
+      encounter.step();
+      checkSupport();
+    }, () => body.stunned === 0, 1.35);
+    assert.notEqual(body.x, x);
+    assert.notEqual(body.y, y);
+    assert.equal(body.state, 'recover');
+    encounter.step();
+    checkSupport();
+  });
+}
+
 test('a falling player can stomp an airship star and bounce toward the hull', () => {
   const world = stageWorld(3);
   until(() => world.step(), () => world.attacks.some(a => a.isPinkParry));

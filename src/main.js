@@ -8,6 +8,7 @@ import { createProgressionSystem, createAudioSystem, WORKSHOP, CARDS, LORE } fro
 const $ = selector => document.querySelector(selector);
 const shell = $('#game'), map = $('#map'), stages = $('#stages');
 const dialog = $('#dialog'), dialogBody = $('#dialog-body'), notice = $('#notice');
+const touchControls = document.querySelectorAll('[data-control]');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const assets = new AssetLoader();
 const renderer = new Renderer($('#scene'), assets);
@@ -197,9 +198,13 @@ function victoryContent() {
       button('workshop', '营地升级'), button('gallery', '抽扭蛋'), button('start', '再挑战刷闪耀皇冠'), mapButton());
 }
 
+function syncTouchControls() {
+  for (const node of touchControls) node.classList.toggle('down', !!input.held[node.dataset.control]);
+}
+
 function resetControls() {
   input.reset();
-  document.querySelectorAll('.touch .down').forEach(b => b.classList.remove('down'));
+  syncTouchControls();
 }
 function closePanel() {
   panel = null;
@@ -222,7 +227,8 @@ function showPanel(name, extra) {
     ).join('') + '</div>' + actions(button('gallery', '返回扭蛋图鉴', 'primary')),
     defeat: defeatContent, clear: victoryContent,
     pause: () => heading('冒险暂停', 'pause') + '<p>' + world.stage.name + '　·　目标 ' + formatTime(world.stage.parSeconds) + '</p>'
-      + actions(button('resume', '继续冒险', 'primary big'), button('retry', world.boss ? '立即重战 Boss' : '回到存档点'), button('help', '操作说明'), mapButton()),
+      + actions(button('resume', '继续冒险', 'primary big'), button('retry', world.boss ? '立即重战 Boss' : '回到存档点'),
+        button('workshop', '营地升级'), button('help', '操作说明'), mapButton()),
   };
   dialogBody.innerHTML = content[name]();
   if (!dialog.open) dialog.showModal();
@@ -293,7 +299,12 @@ shell.addEventListener('click', event => {
 dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
 dialog.addEventListener('click', event => { if (event.target === dialog) back(); });
 document.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
+const spaceButton = (event, code) => code === 'Space' ? event.target.closest?.('button:not([data-control])') : null;
 window.addEventListener('keydown', event => {
+  if (dialog.open && event.repeat && (event.code === 'Enter' || event.key === 'Enter')) {
+    event.preventDefault();
+    return;
+  }
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   const code = keyCodeFor(event);
   if (!event.repeat) audio.unlock();
@@ -302,7 +313,8 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (dialog.open) {
-    if (panel === 'defeat' && (code === 'KeyR' || code === 'Space')) {
+    const action = spaceButton(event, code)?.dataset.action;
+    if (panel === 'defeat' && (code === 'KeyR' || (code === 'Space' && (!action || action === 'retry')))) {
       event.preventDefault();
       if (!event.repeat) world.retry();
     }
@@ -328,22 +340,22 @@ window.addEventListener('keydown', event => {
     event.preventDefault();
     if (!event.repeat) world.pause();
   } else if (code === 'KeyR' && !event.repeat) world.retry();
-  else if (code !== 'Space' || !event.target.closest('button:not([data-control])')) input.key(event, true);
+  else if (!spaceButton(event, code) && input.key(event, true)) syncTouchControls();
 });
 window.addEventListener('keyup', event => {
-  if (world.mode === 'playing') input.key(event, false);
+  if (world.mode === 'playing' && input.key(event, false, !spaceButton(event, keyCodeFor(event)))) syncTouchControls();
 });
-for (const node of document.querySelectorAll('[data-control]')) {
+for (const node of touchControls) {
   node.addEventListener('pointerdown', event => {
     event.preventDefault();
     node.setPointerCapture(event.pointerId);
     input.set(event.pointerId, node.dataset.control, true);
-    node.classList.add('down');
+    syncTouchControls();
   });
   for (const type of ['lostpointercapture', 'pointercancel', 'pointerup']) {
     node.addEventListener(type, event => {
       input.set(event.pointerId, node.dataset.control, false);
-      if (!input.held[node.dataset.control]) node.classList.remove('down');
+      syncTouchControls();
     });
   }
 }

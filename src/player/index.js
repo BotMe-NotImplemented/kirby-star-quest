@@ -18,18 +18,19 @@ export function createPlayerController(ctx) {
     comboStep = comboTime = swordBuffer = 0;
   }
 
-  function reset(spawn, loadout) {
+  function reset(spawn, loadout, { ability = 'neutral', mouthfulType = null } = {}) {
     for (const field of Object.keys(p)) delete p[field];
     Object.assign(p, createBody({ ...spawn, w: 46, h: 52 }), loadout, {
       hp: loadout.maxHearts, airPuffsLeft: loadout.maxAirPuffs,
-      lastSafeAnchor: { ...spawn }, ability: 'neutral', mouthfulType: null,
-      state: 'idle', inhaling: false, intake: null, cooldown: 0, slideTime: 0,
-      parryWindow: 0, spriteKey: 'kirby_normal', anchor: 'bottom-center',
+      lastSafeAnchor: { ...spawn }, ability, mouthfulType,
+      state: mouthfulType ? 'mouthful' : 'idle', inhaling: false, intake: null, cooldown: 0, slideTime: 0,
+      parryWindow: 0, anchor: 'bottom-center',
     });
     slideHit = null;
     trailTime = windPhase = attackPoseTime = 0;
     resetSword();
     pose.deform(1, 1);
+    pose.update(0);
   }
 
   function takeMouthful(type) {

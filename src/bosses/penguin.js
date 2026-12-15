@@ -96,7 +96,7 @@ export const penguin = {
     return {
       phases: [[cardFan, skatingGlide], [auroraCurtain, clockworkBird]],
       transition: ride.transform,
-      motion(dt) { if (body.phase === 2) ride.update(dt); },
+      support(dt) { if (body.phase === 2) ride.update(dt); },
     };
   },
 };
