@@ -82,86 +82,27 @@ function flower(c, x, y, s, color = '#fffde3') {
   oval(c, 0, 0, 4.5, 4.5, '#ffae3c'); c.restore();
 }
 
-// Original courier fox. All fallback characters use a 100 × 100 drawing space.
-function fox(c, pose, time, hero = false) {
-  const line = '#723849', fur = '#ff9948', white = '#fff6da', sea = '#22c7d5';
-  const leap = hero || ['jump', 'puff', 'launch'].includes(pose);
-  const gait = pose === 'run' ? Math.sin(time * 21) : 0;
-  const tail = Math.sin(time * 3.3) * 0.08;
-  local(c, 42, 81, 1, tail);
-  path(c, gradient(c, -48, 67, '#ffc34d', '#ff762e'), line, 2.4,
-    [6, -1], [-9, -17, -24, -42, -58, -39], [-51, -34, -55, -21, -66, -16],
-    [-55, -13, -64, 7, -34, 10], [-22, 14, -4, 12, 6, -1]);
-  path(c, white, line, 1.7, [-58, -39], [-51, -34, -55, -21, -66, -16],
-    [-56, -13, -63, 5, -34, 10], [-40, 0, -35, -2, -30, -8], [-39, -6],
-    [-31, -19], [-42, -17], [-34, -28], [-43, -38, -58, -39]);
-  path(c, null, '#ffd46b', 2.2, [-29, -24], [-19, -19, -14, -11]);
-  c.restore();
-  // Scarf ends, satchel, feet and belly.
-  path(c, '#149ec7', line, 2, [47, 59], [24, 62, 14, 40, -4, 52], [3, 55], [-1, 64],
-    [16, 56, 22, 76, 43, 68]);
-  path(c, sea, line, 2, [40, 62], [24, 66, 14, 53, 1, 64], [10, 66], [10, 74], [24, 67, 32, 81, 45, 68]);
-  box(c, 21, 65, 23, 22, 5, '#b1553a', line, 2.4);
-  box(c, 20, 64, 24, 12, 4, '#e68142', line, 1.7);
-  box(c, 26, 72, 5, 6, 1.4, gold, line, 1);
-  oval(c, 41 - gait * 7, leap ? 86 : 92, 12, 6.8, '#df642d', line, 2.3, leap ? 0.63 : 0);
-  oval(c, 55, 73, 21, 20.5, fur, line, 2.2, -0.27);
-  oval(c, 60, 75, 13.8, 15.6, white, null, 0, -0.4);
-  oval(c, 71 + gait * 8, leap ? 86 : 92, 12, 7, '#ff9137', line, 2.3, leap ? -0.86 : 0);
-  oval(c, leap ? 76 : 77 + gait * 8, leap ? 82 : 92, 5.8, 5.4, white);
-  path(c, '#da6c34', line, 1.1, [68, 62], [74, 66], [44, 88], [38, 84]);
-  oval(c, 31 - 6 * gait, 71, 11, 6.6, fur, line, 2, leap ? -0.45 : -0.94);
-  oval(c, 24 - 6 * gait, 74, 4.8, 5.4, white);
-  local(c, 77 + gait * 4, 69, 1, leap ? -0.92 : 0.83);
-  oval(c, 1, 0, 13, 7.6, fur, line, 2.2);
-  oval(c, 9, 0, 7.4, 7.7, white, line, 1.6);
-  if (leap) {
-    oval(c, 10, 1, 3, 2.6, '#f99686');
-    for (const i of [-1, 0, 1]) oval(c, 12 - i * i * 2, -3 + i * 0.3, 0.85, 1.2, '#f99686');
+function starPuff(c, pose, time) {
+  const line = '#884360';
+  const stride = pose === 'run' ? Math.sin(time * 21) * 4 : 0;
+  const lifted = ['jump', 'puff', 'launch'].includes(pose);
+  for (const side of [-1, 1]) {
+    const shoeX = 50 + side * (18 + stride);
+    const shoeY = lifted ? 88 + side * 3 : 91;
+    oval(c, shoeX, shoeY, 14, 8, '#df3658', line, 2, side * 0.12);
+    oval(c, shoeX - 3, shoeY - 3, 4, 1.5, '#ffb1ab');
+    oval(c, 50 + side * 34, lifted ? 50 : 63, 11, 8, '#f884ae', line, 2, side * 0.5);
   }
-  c.restore();
-  path(c, sea, line, 2.1, [31, 54], [52, 50, 74, 52], [84, 64, 52, 72], [35, 72, 31, 54]);
-  path(c, null, '#86f6e4', 2.3, [45, 67], [55, 69, 65, 65]);
-  star(c, 60, 68, 7.4, gold, line, 1.4, 0.14);
-  // Split ears, tuft and wide white cheek mask.
-  local(c, 54, 39, 1, hero ? -0.065 : 0);
-  path(c, gradient(c, -38, 59, '#ffbb57', '#ff8d35'), line, 2.3,
-    [-29, -6], [-37, -20, -39, -33, -36, -39], [-27, -38, -15, -32, -9, -25],
-    [-3, -30, 9, -29, 17, -25], [28, -39, 39, -41, 40, -39],
-    [44, -29, 40, -15, 35, -5], [38, 2, 37, 5, 42, 9], [39, 10],
-    [42, 14], [33, 23, 19, 25, 5, 25], [-11, 28, -30, 21, -36, 12],
-    [-32, 11], [-37, 7], [-30, 4, -32, -1, -29, -6]);
-  path(c, '#fe8876', line, 1.8, [-32, -32], [-23, -29, -16, -22], [-23, -18, -27, -12], [-32, -21, -32, -32]);
-  path(c, '#fe8876', line, 1.8, [35, -33], [28, -29, 23, -22], [30, -18, 32, -12], [36, -25, 35, -33]);
-  path(c, '#ffb951', line, 1.9, [-9, -23], [-13, -26, -13, -33], [-8, -29, -3, -29],
-    [-5, -34], [8, -35, 13, -25]);
-  path(c, white, null, 0, [-32, 7], [-20, 4, -13, 11, -1, 6], [6, -1, 10, 0, 16, 5],
-    [23, 10, 30, 4, 37, 8], [34, 11], [38, 13], [28, 22, 15, 23, 6, 23],
-    [-9, 26, -25, 19, -32, 13], [-28, 11]);
-  path(c, null, white, 2.8, [-14, -13], [-10, -16, -7, -14]);
-  path(c, null, white, 2.8, [19, -15], [23, -17, 25, -14]);
-  eyes(c, 6.5, -2.4, 14.6, 1.07);
-  for (const x of [-16, 28]) {
-    oval(c, x, 6.5, 5.3, 2.8, '#ff9581');
-    path(c, null, '#ffe1aa', 0.8, [x - 2, 7], [x - 1, 5.5]);
-    path(c, null, '#ffe1aa', 0.8, [x + 0.5, 7], [x + 1.5, 5.5]);
+  oval(c, 50, 55, 34, 36, gradient(c, 18, 74, '#ffd8e7', '#ff8dbd'), line, 2.5);
+  star(c, 50, 24, 11, '#ffe67f', '#bc6c73', 2, 0.12);
+  for (const side of [-1, 1]) {
+    oval(c, 50 + side * 11, 53, 2.8, 3.6, line);
+    oval(c, 50 + side * 21, 62, 6.5, 3.5, '#e96198');
+    sparkle(c, 50 + side * 22, 61, 2.4, '#ffe6f0');
   }
-  oval(c, 7.5, 4, 3.2, 2.1, '#582745');
-  oval(c, 6.7, 3.1, 1.05, 0.45, white);
-  if (pose === 'inhale') oval(c, 11, 14, 9, 7, '#682341', line, 1.4);
-  else if (pose === 'mouthful') {
-    oval(c, 14, 13, 12, 8, '#fff2c8', line, 1);
-    star(c, 16, 13, 6, '#ffa13b');
-  } else {
-    path(c, '#88304a', line, 1.4, [0, 9], [6, 11, 15, 8], [15, 20, 4, 21, 0, 9]);
-    path(c, '#ff8c94', null, 0, [3, 13], [7, 11, 13, 13], [8, 20, 3, 13]);
-    path(c, null, line, 1.7, [-1, 9], [4, 12, 8, 7], [13, 10, 16, 7]);
-  }
-  c.restore();
-  if (pose === 'puff') {
-    oval(c, 48, 102, 24, 5, '#e7fbff');
-    oval(c, 38, 100, 9, 6, '#fff');
-  }
+  if (pose === 'inhale') oval(c, 50, 68, 8, 7, '#822f5e');
+  else if (pose === 'mouthful') star(c, 50, 67, 7, gold, line, 1.5);
+  else path(c, null, line, 2, [44, 64], [50, 72, 56, 64]);
 }
 
 function accessory(c, kind) {
@@ -459,21 +400,6 @@ function appleTree(c, x, y, s) {
   c.restore();
 }
 
-function mail(c, x, y, s, t) {
-  local(c, x, y, s, -0.18 + Math.sin(t * 2.2) * 0.06);
-  for (const side of [-1, 1]) {
-    local(c, side * 26, -3, 1, side * Math.sin(t * 8) * 0.24);
-    c.scale(side, 1);
-    path(c, '#fffefa', '#796190', 2.5, [0, -9], [10, -10, 21, -27, 28, -23],
-      [35, -20, 29, -9, 19, -5], [31, -4, 22, 11, 11, 6], [16, 18, 5, 16, 0, 13]);
-    c.restore();
-  }
-  box(c, -29, -19, 58, 40, 5, '#fff6b7', ink, 3);
-  path(c, '#fffcea', ink, 2, [-26, -16], [0, 4], [26, -16]);
-  star(c, 0, 4, 11, '#ff775e', '#b3464a', 2, 0.15);
-  c.restore();
-}
-
 function gameLogo(c) {
   local(c, 368, 140, 1, -0.043);
   for (const side of [-1, 1]) {
@@ -484,7 +410,7 @@ function gameLogo(c) {
   }
   box(c, -116, -87, 232, 54, 19, '#ff6081', '#773e68', 4);
   box(c, -109, -81, 218, 6, 3, '#ff9b9e');
-  label(c, '星 邮 小 狐', 0, -58, 27, '#fffbee', 'center', '#cc3964', 3);
+  label(c, '星 之 卡 比 ·', 0, -58, 26, '#fffbee', 'center', '#cc3964', 3);
   for (const x of [-90, 90]) star(c, x, -59, 10, '#ffe269', '#ffe269');
   const letters = [...'梦星大冒险'];
   // Draw the outline as one sticker before painting the individual letters.
@@ -510,47 +436,33 @@ function gameLogo(c) {
   c.restore();
 }
 
-function titleArt(c, t, assets) {
+function titleArt(renderer, t) {
+  const { c, assets } = renderer;
   const banner = assets.get('bg_title');
   if (banner) cover(c, banner, 0.5);
-  else scenery(c, 0, t, 0, true);
-  appleTree(c, 10, 626, 0.88);
-  path(c, '#70c450', '#3f9566', 5, [-10, 635], [149, 574, 343, 590],
-    [578, 614, 679, 546, 939, 625], [1290, 552], [1290, 737], [-10, 737]);
-  path(c, gradient(c, 593, 112, '#d2f466', '#81d950'), null, 0,
-    [-5, 642], [230, 561, 474, 624], [614, 644, 680, 565, 888, 605],
-    [1286, 584], [1286, 725], [-5, 725]);
-  for (let i = 0; i < 46; i++) {
-    const x = (i * 137 + 14) % 843, y = 636 + i * i * 7 % 92;
-    oval(c, x, y, 12 + i % 12, 3, i % 2 ? '#5dbb56b0' : '#fffe94b0', null, 0, i % 7 * 0.1);
-    if (i % 3 === 0 || x < 80) flower(c, x, y, 0.64 + (i % 5) * 0.18, i % 2 ? '#ff8ba2' : '#fffad7');
+  else {
+    scenery(c, 0, t, 0, true);
+    appleTree(c, 10, 626, 0.88);
   }
-  for (const x of [0, 658, 737]) {
-    for (let i = 0; i < 7; i++) {
-      const angle = i * 0.41;
-      oval(c, x + Math.cos(angle) * 53, 730 - Math.sin(angle) * 45, 20, 43,
-        i % 2 ? '#44b678' : '#299479', '#278365', 2, PI / 2 - angle);
-    }
-    flower(c, x + 5, 671, 1.72, '#fff4d7');
-    flower(c, x + 46, 695, 1.31, '#ff7e93');
+
+  const cast = [
+    ['kirby_flame', 155, 374, 136, -0.16, 1],
+    ['kirby_sword', 583, 346, 144, 0.13, -1],
+    ['kirby_ice', 178, 535, 130, -0.09, 1],
+    ['kirby_hammer', 552, 535, 144, 0.15, -1],
+    ['kirby_normal', 364, 456, 292, -0.075, 1],
+  ];
+  for (const [i, [key, x, y, size, tilt, facing]] of cast.entries()) {
+    const beat = t * 2.6 + i;
+    local(c, x, y + Math.sin(beat) * 9, 1, tilt + Math.cos(beat) * 0.025);
+    renderer.drawSprite(c, key, { x: -size / 2, y: -size / 2, w: size, h: size },
+      { anchor: 'center', state: 'jump', time: t, facing });
+    c.restore();
   }
-  oval(c, 345, 625, 127 + Math.sin(t * 2.6) * 7, 16, '#599c4e65');
-  c.save(); c.setLineDash([7, 14]);
-  path(c, null, '#fffde7', 5, [50, 497], [155, 535, 222, 358, 117, 417], [61, 478, 250, 537, 305, 437]);
-  c.restore();
-  const float = Math.sin(t * 2.6) * 7;
-  local(c, 361, 448 + float, 2.72, -0.072);
-  c.translate(-50, -50);
-  fox(c, 'jump', t, true);
-  c.restore();
-  mail(c, 566, 344 + Math.sin(t * 3) * 10, 1.03, t);
-  for (const [x, y, s, turn] of [[142, 355, 0.61, -0.3], [551, 516, 0.7, 0.27], [211, 574, 0.4, -0.15]]) {
-    local(c, x, y + Math.sin(t * 2 + x) * 7, s, turn);
-    c.translate(-50, -50); prop(c, 'prop_dream_star'); c.restore();
-  }
-  for (let i = 0; i < 14; i++) {
-    const x = i * 223 % 654 + 56, y = 267 + i * 127 % 328;
-    if (x < 230 || x > 502) sparkle(c, x, y, 7 + 5 * Math.sin(i + t * 2));
+
+  for (const [i, [x, y, size]] of [[84, 454, 13], [239, 315, 12], [469, 331, 16],
+    [641, 430, 16], [258, 572, 14], [472, 592, 12], [617, 605, 9]].entries()) {
+    sparkle(c, x, y + Math.sin(t * 2 + i) * 6, size + Math.cos(t * 3 + i) * 3);
   }
   gameLogo(c);
 }
@@ -644,7 +556,7 @@ function drawZone(c, z, t) {
   if (z.kind === 'wind') {
     box(c, 0, 0, z.w, z.h, 29, gradient(c, 0, z.h, '#ffffff00', '#7afaf466', '#43ebf28a'));
     for (let i = 0; i < 9; i++) {
-      const x = 17 + (i * 86 % (z.w - 34)), y = (z.h - (i * 73 + t * 172) % z.h);
+      const x = 17 + (i * 86 % Math.max(1, z.w - 34)), y = (z.h - (i * 73 + t * 172) % z.h);
       path(c, null, '#eeffffbc', 5, [x - 10, y], [x, y - 12], [x + 10, y]);
       path(c, null, '#eeffff8c', 3, [x, y], [x, y + 25]);
     }
@@ -833,7 +745,7 @@ export class Renderer {
     this.assets = assets;
   }
 
-  title(time) { titleArt(this.c, time, this.assets); }
+  title(time) { titleArt(this, time); }
 
   thumbnail(canvas, stage) {
     const c = prep(canvas);
@@ -848,13 +760,12 @@ export class Renderer {
     const c = prep(canvas), { width, height } = canvas;
     c.clearRect(0, 0, width, height);
     const spriteKey = this.assets.get(key) ? key : (cardKeys[key] ?? key);
-    // Vector tails, ears and carried gear extend beyond the normalized actor frame.
+    // Leave room for fallback hats and carried gear.
     const full = this.assets.get(spriteKey);
-    const foxArt = spriteKey.startsWith('kirby_');
-    const scale = full ? 1 : foxArt ? 0.69 : spriteKey.startsWith('enemy_') ? 0.75 : 0.91;
+    const scale = full ? 1 : spriteKey.startsWith('kirby_') || spriteKey.startsWith('enemy_') ? 0.75 : 0.91;
     const offset = (1 - scale) / 2;
     this.drawSprite(c, spriteKey, {
-      x: width * (offset + (!full && foxArt ? 0.042 : 0)), y: height * (1 - scale) * 0.63,
+      x: width * offset, y: height * offset,
       w: width * scale, h: height * scale,
     }, { anchor: 'center' });
   }
@@ -872,13 +783,20 @@ export class Renderer {
     if (image) {
       const fit = Math.min(w / image.naturalWidth, h / image.naturalHeight);
       const iw = image.naturalWidth * fit, ih = image.naturalHeight * fit;
-      c.drawImage(image, -iw / 2, grounded ? -ih : -ih / 2, iw, ih);
+      let footPad = 0;
+      if (grounded && image.naturalWidth === image.naturalHeight) {
+        if (image.naturalHeight === 384 && key?.startsWith('boss_')) footPad = 14 * fit;
+        if (image.naturalHeight === 256 && (key?.startsWith('kirby_') || key?.startsWith('enemy_'))) {
+          footPad = 12 * fit;
+        }
+      }
+      c.drawImage(image, -iw / 2, grounded ? footPad - ih : -ih / 2, iw, ih);
     } else {
       const size = Math.min(w, h);
       c.scale(size / 100, size / 100);
       c.translate(-50, grounded ? -100 : -50);
       if (key?.startsWith('kirby_')) {
-        fox(c, options.state ?? key.slice(6), time);
+        starPuff(c, options.state ?? key.slice(6), time);
         accessory(c, options.ability ?? key.slice(6));
       } else if (key?.startsWith('enemy_')) creature(c, key, time);
       else if (key?.startsWith('boss_')) bossArt(c, key, time);

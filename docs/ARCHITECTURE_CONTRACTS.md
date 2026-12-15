@@ -2,7 +2,7 @@
 
 **Version 1 · Frozen integration surface**
 
-Runtime entry is `index.html` → `src/main.js` → `src/game/GameWorld.js`. The browser build uses the original courier fox 星邮小狐. The supplied asset identifiers are stable pipeline keys. No artwork is bundled. The current four small barrels form a playable integration course with four variants. W1–W4 replace the implementations behind these exports.
+Runtime entry is `index.html` → `src/main.js` → `src/game/GameWorld.js`. The browser build of 星之卡比 · 梦星大冒险 uses the bundled PNG artwork. The asset identifiers are stable pipeline keys. W1–W4 implement player mechanics, four stages, boss encounters and progression behind the exports below.
 
 ## 1. Ownership and imports
 

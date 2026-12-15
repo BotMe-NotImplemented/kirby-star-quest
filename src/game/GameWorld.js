@@ -455,7 +455,13 @@ export class GameWorld {
     }
     for (const e of r.enemies) {
       e.hitFlash = countdown(e.hitFlash, DT);
-      if (e.dead || !e.frozen || e.parked || (this.boss && e.x < r.minX)) continue;
+      if (e.dead || !e.frozen) continue;
+      if (e.parked) {
+        e.prevX = e.x;
+        e.prevY = e.y;
+        continue;
+      }
+      if (this.boss && e.x < r.minX) continue;
       moveBody(e, r, DT);
       if (e.y > r.pitY) { this.removeEnemy(e, 'pit'); continue; }
       if (e.vx) for (const other of r.enemies) {

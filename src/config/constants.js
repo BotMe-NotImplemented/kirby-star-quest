@@ -14,7 +14,7 @@ export const RULES = Object.freeze({
 export const ABILITIES = Object.freeze(['flame', 'sword', 'ice', 'hammer']);
 export const ELEMENTS = Object.freeze(['neutral', 'star', 'super_pink_star', ...ABILITIES]);
 export const ABILITY_NAMES = Object.freeze({
-  neutral: '星邮小狐', flame: '烈焰', sword: '宝剑', ice: '寒冰', hammer: '巨锤',
+  neutral: '星之卡比', flame: '烈焰', sword: '宝剑', ice: '寒冰', hammer: '巨锤',
 });
 export const EVOLUTIONS = Object.freeze({
   flame: '青焰飞龙', sword: '星光大剑', ice: '暴风雪王冠', hammer: '星陨重锤',

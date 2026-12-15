@@ -18,7 +18,7 @@ export const pink = (id, x, y) => rect(id, 'pink', x, y, 52, 52, {
 // Endpoints and rise describe the feet-to-feet line a coin trail illustrates.
 export function arc(id, x, y, length, count, rise, deltaY = 0) {
   return Array.from({ length: count }, (_, i) => {
-    const t = i / (count - 1);
+    const t = count <= 1 ? 0 : i / (count - 1);
     return pickup(id + '-' + i, 'coin', x + t * length, y + t * deltaY - rise * Math.sin(Math.PI * t), 26);
   });
 }

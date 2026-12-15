@@ -6,6 +6,8 @@ import {
 
 export function stage3(stage) {
   const r = stageRoom(stage, 5310);
+  const furnaceRim = solid('furnace-rim', 2038, 584, 330);
+  const frostY = furnaceRim.y - 52;
   r.platforms.push(
     solid('brass-entry', 0, 584, 590),
     ledge('entry-catwalk', 325, 471, 190),
@@ -17,7 +19,7 @@ export function stage3(stage) {
     ledge('vault-catwalk', 1785, 465, 222),
     solid('cracked-hatch', 1780, 584, 258, 32, { safe: false }),
     solid('vault-bottom', 1760, 704, 310, 84),
-    solid('furnace-rim', 2038, 584, 330),
+    furnaceRim,
     solid('slag-island', 2504, 548, 123, 240),
     ledge('vent-grate', 2750, 510, 143),
     solid('piston-island', 3020, 547, 136, 240),
@@ -53,6 +55,9 @@ export function stage3(stage) {
     enemy('gear-flier', 'bronto', 935, 387, 124),
     enemy('forge-donor', 'knight', 1380, 584, 89, { repeatable: true }),
     enemy('rope-donor', 'knight', 1700, 584, 53, { repeatable: true }),
+    enemy('furnace-donor', 'chilly', 2180, furnaceRim.y, 45, {
+      repeatable: true, h: 52, y: frostY, prevY: frostY, homeY: frostY,
+    }),
     enemy('slag-flier', 'bronto', 3180, 413, 64),
     enemy('freight-guard', 'ember', 4170, 584, 53),
   );
@@ -73,6 +78,7 @@ export function stage3(stage) {
     sign(460, 372, '齿轮平台可载你前进，留意来回节奏'),
     sign(1400, 406, '复制宝剑，砍开藤蔓'),
     sign(1900, 290, '切断吊绳，重锤会砸开地窖'),
+    sign(2165, 462, '吸入雪铃绒绒灵，按 ↓ 复制寒冰，冻住熔岩搭冰桥'),
     sign(2390, 358, '借蒸汽上升，踩粉星或在空中按空格反弹'),
     sign(3918, 423, '↑ 隐藏试炼门 · 蒸汽星炮接力试炼'),
     sign(4385, 365, '星光炮瞄向机库时，按空格发射'),

@@ -398,6 +398,29 @@ test('ice blocks slide through enemies, park on a pressure plate and open a gate
   assert.ok(g.level.platforms.find(t => t.id === 'ice-gate').broken);
 });
 
+test('a projectile crosses the path behind a parked frozen block before hitting the block itself', () => {
+  const g = start('stage2');
+  const block = g.level.enemies.find(e => e.id === 'helper');
+  const startX = 2344;
+  Object.assign(block, { x: startX, frozen: true, vx: 575 });
+  g.step();
+  assert.ok(block.parked);
+  assert.equal(block.prevX, startX);
+  assert.ok(block.x > startX);
+
+  const shot = g.spawnProjectile({ team: 'player', tag: 'star',
+    x: startX + 10, y: block.y + 8, w: 8, h: 8, vx: 600 });
+  g.step();
+  assert.equal(block.prevX, block.x);
+  assert.equal(block.prevY, block.y);
+  assert.ok(shot.x + shot.w < block.x);
+  assert.ok(!shot.dead && !block.dead);
+
+  times(8, () => { if (!shot.dead) g.step(); });
+  assert.ok(shot.dead && block.dead);
+  assert.ok(shot.x + shot.w >= block.x);
+});
+
 test('ice makes temporary, refreshable water and magma crusts', () => {
   const g = start('stage2');
   for (const z of g.level.zones.filter(z => ['water', 'magma'].includes(z.kind))) strike(g, z, 'ice');

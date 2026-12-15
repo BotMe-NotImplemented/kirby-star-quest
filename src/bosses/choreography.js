@@ -63,7 +63,7 @@ export function beat(at, attacks, { lead = at, effect } = {}) {
 export function createRaftRide(arena, heights, color) {
   const { ctx, body, floor, position, column } = arena;
   const prefix = body.id + '-raft-';
-  const leftEdges = [0.155, 0.421, 0.674];
+  const leftEdges = [0.20, 0.421, 0.674];
   const width = (arena.right - arena.left) * 0.196;
   let index = 2, flight = null;
   const raft = i => ctx.level.platforms.find(t => t.id === prefix + i);

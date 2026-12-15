@@ -71,6 +71,11 @@ function worldHit(world, damage) {
   world.step();
 }
 
+function arenaFloor(level) {
+  return level.platforms.filter(tile => tile.arenaPart).map(({ id, kind, x, y, w, h }) =>
+    ({ id, kind, x, y, w, h }));
+}
+
 for (const [index, [id, hp, sprites, thresholds]] of roster.entries()) {
   test(`${id} warns each release, recovers and offers recurring pink counters in every phase`, () => {
     const encounter = rehearsal(id);
@@ -154,6 +159,8 @@ for (const [index, [id, hp, sprites, thresholds]] of roster.entries()) {
     const events = [];
     const world = stageWorld(index + 1, event => events.push(event));
     const old = world.boss, level = world.level, { body } = old;
+    const arena = world.level.arena;
+    const initialFloor = arenaFloor(level);
     const entrance = level.platforms.find(t => t.kind === 'solid' && !t.arenaPart &&
       t.x <= arena.spawn.x && t.x + t.w >= arena.spawn.x + world.player.w && t.y === 584);
     assert.ok(entrance);
@@ -172,8 +179,8 @@ for (const [index, [id, hp, sprites, thresholds]] of roster.entries()) {
     const platforms = level.platforms.filter(p => p.arenaPart);
     assert.ok(level.platforms.includes(entrance));
     assert.equal(events.filter(e => e.type === 'arenaChange').length, Number(transforms));
-    assert.equal(platforms.length, transforms ? 3 : 1);
     if (transforms) assertRafts(world, platforms, entrance);
+    else assert.deepEqual(arenaFloor(level), initialFloor);
 
     until(() => world.step(), () => old.telegraphs.length > 0 && world.attacks.length > 0);
     world.player.mouthfulType = 'super_pink_star';
@@ -192,7 +199,7 @@ for (const [index, [id, hp, sprites, thresholds]] of roster.entries()) {
     assert.notEqual(world.level, level);
     assert.notEqual(world.boss, old);
     assert.equal(old.telegraphs.length, 0);
-    assert.equal(world.level.platforms.filter(t => t.arenaPart).length, 1);
+    assert.deepEqual(arenaFloor(world.level), initialFloor);
     assert.equal(world.boss.telegraphs.length, 0);
     assert.equal(world.boss.body.hp, hp);
     assert.equal(world.boss.body.phase, 1);
@@ -235,6 +242,7 @@ for (const [index, [id, hp, sprites, thresholds]] of roster.entries()) {
 }
 
 function assertRafts(world, platforms, entrance) {
+  const arena = world.level.arena;
   assert.equal(new Set(platforms.map(t => t.id)).size, 3);
   const maxJump = RULES.jumpSpeed ** 2 / (2 * RULES.gravity);
   for (const [i, tile] of platforms.entries()) {
@@ -242,7 +250,7 @@ function assertRafts(world, platforms, entrance) {
     assert.ok(tile.id && tile.w > 0 && tile.h > 0);
     const { dx, dy, period, phase } = tile.motion;
     assert.ok([dx, dy, period, phase].every(Number.isFinite) && period > 0);
-    assert.ok(tile.baseX - Math.abs(dx) >= arena.x + 120);
+    assert.ok(tile.baseX - Math.abs(dx) > entrance.x + entrance.w);
     assert.ok(tile.baseX + tile.w + Math.abs(dx) <= arena.x + arena.w - 140);
     const prior = platforms[i - 1] ?? entrance;
     const gap = tile.baseX + Math.abs(dx) -
@@ -254,6 +262,25 @@ function assertRafts(world, platforms, entrance) {
   for (let i = 0; i < 16; i++) world.step();
   assert.ok(platforms.every((p, i) => p.x !== before[i][0] && p.y !== before[i][1]));
 }
+
+test('a stunned boss takes Super Pink Star damage without extending stun or banking stagger', () => {
+  const encounter = rehearsal('star_hammer_king');
+  const { body } = encounter;
+  encounter.takeHit(hit(1, 8));
+  encounter.step();
+  const remaining = body.stunned;
+  for (let i = 0; i < 2; i++) {
+    assert.ok(encounter.takeHit({ ...hit(6, 6), tag: 'super_pink_star' }));
+    assert.equal(body.stunned, remaining);
+    assert.equal(body.stagger, 0);
+    assert.equal(body.state, 'stunned');
+  }
+  assert.equal(body.hp, 11);
+  assert.equal(body.phase, 2);
+  until(encounter.step, () => body.state === 'recover');
+  encounter.takeHit(hit(1, 6));
+  assert.equal(body.stagger, 6);
+});
 
 test('a falling player can stomp an airship star and bounce toward the hull', () => {
   const world = stageWorld(3);

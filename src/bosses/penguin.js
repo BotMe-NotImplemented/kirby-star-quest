@@ -5,6 +5,7 @@ export const penguin = {
   hp: 18,
   sprites: ['boss_penguin', 'boss_penguin'],
   size: [132, 113],
+  art: { artW: 156, artH: 162 },
   color: '#88efff',
 
   choreograph(arena) {

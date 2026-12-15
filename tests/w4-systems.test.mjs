@@ -31,7 +31,7 @@ test('catalogs match workshop economics, manifest order, rarity and lore keys', 
   assert.deepEqual(CARDS.map(card => card.weight), [28, 13, 13, 13, 13, 9, 7, 4]);
   assert.deepEqual(CARDS.map(card => card.rare), [false, false, false, false, false, true, true, true]);
   assert.deepEqual(CARDS.map(card => card.name), [
-    '噗噗星之卡比·乘星出发', '青焰飞龙·烈火冲锋', '星光大剑·虹光勇者', '暴风雪王冠·极光冰晶',
+    '星之卡比·乘星出发', '青焰飞龙·烈火冲锋', '星光大剑·虹光勇者', '暴风雪王冠·极光冰晶',
     '星陨重锤·满贯一击', '贪吃巨树长老·果园守卫', '发条魔术企鹅·冰晶礼帽', '星锤大王·梦魇星冠',
   ]);
   assert.deepEqual(LORE.map(entry => entry.spriteKey), [

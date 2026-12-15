@@ -153,13 +153,14 @@ function workshopContent(message) {
     + actions(button('back', '返回', 'primary'), button('gallery', '扭蛋纪念图鉴'));
 }
 
-const portrait = key => '<canvas width="180" height="180" data-portrait="' + key + '" aria-hidden="true"></canvas>';
+const portrait = (key, width = 180, height = width) => '<canvas width="' + width + '" height="' + height
+  + '" data-portrait="' + key + '" aria-hidden="true"></canvas>';
 function galleryContent(drawn) {
   const owned = CARDS.filter(card => state.cards[card.id]).length;
   const collection = CARDS.map(card => {
     const n = state.cards[card.id];
     return '<article class="card ' + (!n ? 'locked' : card.rare ? 'rare' : '') + (drawn?.id === card.id ? ' drawn' : '') + '">'
-      + portrait(card.id) + '<b>' + (n ? card.name : '待收集') + '</b><small>' + (n ? '×' + n : '?') + '</small></article>';
+      + portrait(card.id, 512, 640) + '<b>' + (n ? card.name : '待收集') + '</b><small>' + (n ? '×' + n : '?') + '</small></article>';
   }).join('');
   const message = drawn ? '获得' + (drawn.rare ? '稀有卡' : '纪念卡') + '「' + drawn.name + '」' :
     '连续 4 次未获得稀有卡，下次必出稀有卡。';
@@ -193,7 +194,7 @@ function victoryContent() {
     + '<div class="rank">' + icon('star') + r.rank + icon('star') + '</div>'
     + '<div class="score">' + score.map(([key, value]) => '<span>' + key + '<b>' + value + '</b></span>').join('') + '</div>'
     + actions(button('next', selected === STAGES.length - 1 ? '新旅程 · 第一关' : '下一关', 'primary'),
-      button('workshop', '营地升级'), button('gallery', '抽扭蛋'), button('start', '再挑战刷S级'), mapButton());
+      button('workshop', '营地升级'), button('gallery', '抽扭蛋'), button('start', '再挑战刷闪耀皇冠'), mapButton());
 }
 
 function resetControls() {

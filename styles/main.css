@@ -310,7 +310,7 @@ dialog[open] .paper { animation: pop 200ms cubic-bezier(0.28, 0.8, 0.42, 1.2); }
 .card.rare { border-color: #d88b36; background: linear-gradient(#ffcae3, #ffef97); }
 .card.locked { border-color: #cdb8b0; background: #f4ede5; color: #867481; }
 .card.locked canvas { filter: brightness(0) opacity(0.15); }
-.card canvas { width: min(110px, 80%); height: auto; display: block; margin: 0 auto; }
+.card canvas { width: min(110px, 80%); height: auto; aspect-ratio: 4 / 5; display: block; margin: 0 auto; }
 .card b { font-size: 0.92em; }
 .card small { position: absolute; top: 5px; right: 10px; }
 .card.drawn { outline: 4px solid #ff739c; animation: pop 280ms; }

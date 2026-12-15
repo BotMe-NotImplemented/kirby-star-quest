@@ -62,6 +62,7 @@ export function createBody(spec = {}) {
 }
 
 export function beatState(time, color, interval = RULES.beat) {
+  if (!Number.isFinite(interval) || interval <= 0) interval = RULES.beat;
   const index = Math.floor((time + EPS) / interval);
   const left = interval * (index + 1) - time;
   const warning = left <= RULES.beatWarning + EPS;
@@ -114,7 +115,8 @@ export function updatePlatforms(level, dt = DT) {
       const m = tile.motion;
       tile.baseX ??= tile.x;
       tile.baseY ??= tile.y;
-      const wave = Math.sin(2 * Math.PI * (level.time / m.period + (m.phase ?? 0)));
+      const period = Number.isFinite(m.period) && m.period > 0 ? m.period : RULES.beat;
+      const wave = Math.sin(2 * Math.PI * (level.time / period + (m.phase ?? 0)));
       tile.x = tile.baseX + (m.dx ?? 0) * wave;
       tile.y = tile.baseY + (m.dy ?? 0) * wave;
     }

@@ -29,6 +29,7 @@ export function createBossEncounter(bossId, ctx) {
     hp: spec.hp, maxHp: spec.hp, phase: 1, phaseCount: spec.sprites.length, stagger: 0, stunned: 0,
     state: 'recover', spriteKey: spec.sprites[0], anchor: spec.anchor ?? 'bottom-center',
     facing: -1, onGround: !spec.altitude,
+    ...spec.art,
   });
   const arena = createArena(ctx, body, bounds, floor);
   const pattern = spec.choreograph(arena);
@@ -94,6 +95,11 @@ export function createBossEncounter(bossId, ctx) {
       pattern.transition?.(phase);
     }
 
+    if (body.stunned > 0) {
+      body.state = 'stunned';
+      return true;
+    }
+
     const impact = Number.isFinite(hit.stagger) ? Math.max(0, hit.stagger) : 1;
     // Tier II strikes carry more damage. Honor higher explicit stagger values too.
     const heavy = hit.tag === 'hammer' ? Math.min(4, hit.damage) :
@@ -106,8 +112,8 @@ export function createBossEncounter(bossId, ctx) {
       body.stunned = STUN_TIME;
       ctx.burst(arena.centerX(), body.y + 18, pink, 19, 210);
       ctx.shake(4, 0.18);
+      body.state = 'stunned';
     }
-    if (body.stunned) body.state = 'stunned';
     return true;
   }
 

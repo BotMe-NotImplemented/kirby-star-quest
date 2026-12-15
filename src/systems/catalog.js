@@ -19,7 +19,7 @@ export const WORKSHOP = [
 ];
 
 export const CARDS = [
-  ['card_kirby_classic', '噗噗星之卡比·乘星出发', 28, '晨风一到，口袋里的星星就开始催着出门。'],
+  ['card_kirby_classic', '星之卡比·乘星出发', 28, '晨风一到，口袋里的星星就开始催着出门。'],
   ['card_flame_dragon', '青焰飞龙·烈火冲锋', 13, '小飞龙打了个喷嚏，一路的灯笼都亮了起来。'],
   ['card_star_sword', '星光大剑·虹光勇者', 13, '剑尖挑起一缕晨光，给山谷搭了一座彩虹。'],
   ['card_frost_crown', '暴风雪王冠·极光冰晶', 13, '王冠上的雪花一转身，整片湖就成了溜冰场。'],

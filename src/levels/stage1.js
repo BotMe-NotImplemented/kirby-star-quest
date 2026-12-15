@@ -60,7 +60,7 @@ export function stage1(stage) {
     ...arc('wind-trail', 3875, 504, 462, 10, 61, -314),
     ...arc('bough-trail', 4540, 191, 233, 6, 38, 102),
   );
-  addCheckpoint(r, 'picnic-tomato', 3153, 584);
+  addCheckpoint(r, 'picnic-tomato', 3410, 584);
   addTrialDoor(r, 3516, 584);
   r.signs.push(
     sign(226, 467, '按住 J 吸入，按 ↓ 复制能力'),
