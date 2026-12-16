@@ -153,7 +153,7 @@ function land(body, floor) {
   body.onGround = true;
   body.groundId = floor.id;
   body.vy = 0;
-  if (floor.kind === 'cookie' && !floor.state) {
+  if (floor.kind === 'cookie' && !floor.state && !body.isProp) {
     floor.state = 'wobble';
     floor.remaining = RULES.cookieDelay;
   }
@@ -281,7 +281,12 @@ export function movePlayer(p, level, input = EMPTY_INPUT, dt = DT, opts = {}) {
   if (dir && opts.lockVx == null) p.facing = dir;
   const accel = p.onGround ? RULES.groundAccel : RULES.airAccel;
   const speed = opts.speed ?? RULES.runSpeed;
-  p.vx = opts.lockVx ?? approach(p.vx - p.windVx, dir * speed, accel * dt);
+  const baseVx = p.vx - p.windVx;
+  const turning = dir !== 0 && baseVx !== 0 && Math.sign(baseVx) !== dir;
+  const stepAccel = p.onGround
+    ? (turning ? accel * 2.4 : dir === 0 ? accel * 1.45 : accel)
+    : (turning ? accel * 2.2 : dir !== 0 ? accel * 1.45 : accel);
+  p.vx = opts.lockVx ?? approach(baseVx, dir * speed, stepAccel * dt);
   const ground = p.onGround && level.platforms.find(t => t.id === p.groundId);
   if (pressed.jump && held.down && ground && isOneWay(ground)) {
     p.dropId = ground.id;

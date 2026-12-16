@@ -1,9 +1,9 @@
-import { DT, ELEMENTS, RULES } from '../config/constants.js';
+import { ABILITIES, DT, ELEMENTS, RULES } from '../config/constants.js';
 import { Camera } from '../engine/camera.js';
 import { EMPTY_INPUT } from '../engine/input.js';
 import { Particles } from '../engine/particles.js';
 import {
-  FixedStepper, bounce, center, countdown, enterCannon, isActive, isOneWay,
+  FixedStepper, bounce, center, clamp, countdown, enterCannon, isActive, isOneWay,
   launchCannon, moveBody, overlaps, prepareRoom, startRescue, sweep, updatePlatforms, updateRescue,
 } from '../engine/physics.js';
 import { createPlayerController } from '../player/index.js';
@@ -32,6 +32,7 @@ function createContext(world) {
     get checkpointMode() { return world.checkpointMode; },
     spawnProjectile: spec => world.spawnProjectile(spec),
     spawnHitbox: spec => world.spawnHitbox(spec),
+    dropAbilityStar: (ability, opts) => world.dropAbilityStar(ability, opts),
     spit: () => world.spit(),
     damagePlayer: (amount, source) => world.damagePlayer(amount, source),
     collect: item => world.collect(item),
@@ -61,6 +62,7 @@ export class GameWorld {
     this.controller = createPlayerController(this.ctx);
     this.player = this.controller.player;
     this.attacks = [];
+    this.abilityStars = [];
     this.serial = 0;
   }
 
@@ -88,13 +90,14 @@ export class GameWorld {
     this.boss?.dispose();
     this.boss = null;
     this.trial = null;
-    this.attacks.length = this.particles.items.length = 0;
+    this.attacks.length = this.abilityStars.length = this.particles.items.length = 0;
     this.clock.reset();
     this.pending = EMPTY_INPUT;
   }
 
   loadCheckpoint() {
     this.result = this.progressCard = null;
+    this.abilityStars.length = 0;
     this.level = null;
     this.level = prepareRoom(this.levels.createStage(this.stage.id, this.ctx));
     this.restoreCollected();
@@ -159,7 +162,7 @@ export class GameWorld {
     if (!retrying) this.checkpoint = { spawn: { ...arena.spawn }, ability: this.player.ability };
     this.level.minX = arena.x;
     this.level.maxX = arena.x + arena.w;
-    this.attacks.length = 0;
+    this.attacks.length = this.abilityStars.length = 0;
     this.placePlayer(arena.spawn, this.checkpoint.ability, undefined, retrying ? null : this.player.mouthfulType);
     this.boss = createBossEncounter(arena.bossId, this.ctx);
     this.audio.scene('boss');
@@ -195,8 +198,51 @@ export class GameWorld {
       this.collect({ id: entrance.id, kind: 'trialReward', ...returnTo });
       this.emit('trialClear', { trialId: entrance.trialId });
     } else return false;
-    this.attacks.length = this.particles.items.length = 0;
+    this.attacks.length = this.abilityStars.length = this.particles.items.length = 0;
     return true;
+  }
+
+  dropAbilityStar(ability, { x, y, vx = 0, vy = -315, ttl = 18, grace = 0.42 } = {}) {
+    if (!ABILITIES.includes(ability) || !this.level) return null;
+    const minX = this.level.minX ?? 0;
+    const maxX = Math.max(minX, (this.level.maxX ?? this.level.width ?? Infinity) - 40);
+    const sx = clamp(x ?? this.player.x, minX, maxX);
+    const sy = Math.max(0, y ?? (this.player.y - 8));
+    const star = {
+      id: 'astar_' + (++this.serial), ability,
+      x: sx, y: sy, w: 40, h: 40, prevX: sx, prevY: sy,
+      vx, vy, ttl, grace, isProp: true,
+      onGround: false, groundId: null, dropId: null, dropTimer: 0, launchTime: 0,
+    };
+    this.abilityStars.push(star);
+    return star;
+  }
+
+  updateAbilityStars(dt = DT) {
+    const r = this.level;
+    if (!r || !this.abilityStars.length) return;
+    for (const s of this.abilityStars) {
+      if (s.dead) continue;
+      s.ttl = countdown(s.ttl, dt);
+      s.grace = countdown(s.grace, dt);
+      if (!s.ttl) { s.dead = true; continue; }
+      const preVx = s.vx, preVy = s.vy;
+      const floor = moveBody(s, r, dt, 1350);
+      if (s.y > r.pitY) { s.dead = true; continue; }
+      if (s.blockedX) s.vx = -preVx * 0.65;
+      if (floor) {
+        const impactVy = preVy + 1350 * dt;
+        s.vx = Math.abs(preVx * 0.82) < 6 ? 0 : preVx * 0.82;
+        if (impactVy > 95) {
+          s.vy = -Math.abs(impactVy) * 0.52;
+          s.onGround = false;
+          s.groundId = null;
+        } else {
+          s.vy = 0;
+        }
+      }
+    }
+    this.abilityStars = this.abilityStars.filter(s => !s.dead && s.ttl > 0);
   }
 
   collect(item) {
@@ -327,22 +373,81 @@ export class GameWorld {
   tryInhale() {
     const p = this.player;
     if (!p.inhaling || !p.intake) return;
-    const targets = [...this.level.traps.filter(t => t.isPinkParry || t.canInhale),
+    const stars = this.abilityStars.filter(s => !s.dead && s.grace <= 0);
+    const candidates = [
+      ...this.level.traps.filter(t => t.isPinkParry || t.canInhale),
       ...this.attacks.filter(a => a.team === 'hostile'),
-      ...this.level.enemies].filter(t => !t.dead && !t.frozen && t.canInhale !== false && touched(t, p.intake));
+      ...stars,
+      ...this.level.enemies,
+    ].filter(t => !t.dead && !t.frozen && t.canInhale !== false);
+
+    const targets = candidates.filter(t => touched(t, p.intake));
     targets.sort((a, b) => Number(!!b.isPinkParry) - Number(!!a.isPinkParry)
-      || Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+      || Math.abs(center(a).x - center(p).x) - Math.abs(center(b).x - center(p).x));
     const t = targets[0];
-    if (!t || !this.controller.takeMouthful(t.isPinkParry ? 'super_pink_star' : (t.copyTag ?? 'neutral'))) return;
+    if (!t) {
+      const cone = {
+        x: p.facing > 0 ? p.x + p.w - 16 : p.x + 16 - 260,
+        y: p.y - 48, w: 260, h: p.h + 96,
+      };
+      const mouthX = p.x + p.w / 2 + p.facing * 18;
+      const mouthY = p.y + p.h / 2;
+      for (const item of candidates) {
+        if (!overlaps(item, cone)) continue;
+        const c = center(item);
+        const dx = mouthX - c.x, dy = mouthY - c.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        item.x += (dx / dist) * Math.min(Math.abs(dx), 390 * DT);
+        if (item.isPinkParry || item.ability) {
+          item.y += (dy / dist) * Math.min(Math.abs(dy), 250 * DT);
+        }
+        if (item.ability) {
+          item.vx = (dx / dist) * 260;
+          item.vy = Math.min(item.vy, (dy / dist) * 180);
+        }
+      }
+      return;
+    }
+
+    if (t.ability) {
+      const old = p.ability, next = t.ability;
+      t.dead = true;
+      this.abilityStars = this.abilityStars.filter(s => !s.dead);
+      this.controller.equipAbility(next);
+      if (old !== 'neutral') {
+        this.dropAbilityStar(old, {
+          x: p.x - p.facing * 14, y: p.y - 8,
+          vx: -p.facing * 145, vy: -330, grace: 0.42,
+        });
+      }
+      this.emit('abilitySwap', { ability: next, previous: old });
+      return;
+    }
+
+    const tag = t.isPinkParry ? 'super_pink_star' : (t.copyTag ?? 'neutral');
+    if (p.directInhale && ABILITIES.includes(tag)) {
+      const old = p.ability;
+      if (this.level.enemies.includes(t)) this.removeEnemy(t, 'inhale');
+      else t.dead = true;
+      this.controller.equipAbility(tag);
+      if (old !== 'neutral') {
+        this.dropAbilityStar(old, {
+          x: p.x - p.facing * 14, y: p.y - 8,
+          vx: -p.facing * 145, vy: -330, grace: 0.42,
+        });
+      }
+      this.emit('abilitySwap', { ability: tag, previous: old });
+      return;
+    }
+
+    if (!this.controller.takeMouthful(tag)) return;
     if (this.level.enemies.includes(t)) this.removeEnemy(t, 'inhale');
     else t.dead = true;
     this.emit('inhale', { mouthfulType: p.mouthfulType });
   }
 
-  parry(t) {
+  triggerPinkBounce(t) {
     const p = this.player;
-    const falling = p.vy >= 0 && p.prevY + p.h <= (t.prevY ?? t.y) + 15;
-    if (!t.isPinkParry || (!falling && !(p.parryWindow && !p.onGround))) return false;
     t.dead = true;
     p.parryWindow = 0;
     bounce(p, RULES.parrySpeed);
@@ -354,6 +459,13 @@ export class GameWorld {
     this.audio.play('parry');
     this.emit('parry', { method: 'stomp' });
     return true;
+  }
+
+  parry(t) {
+    const p = this.player;
+    const falling = p.vy >= 0 && p.prevY + p.h <= (t.prevY ?? t.y) + 15;
+    if (!t.isPinkParry || (!falling && !(p.parryWindow && !p.onGround))) return false;
+    return this.triggerPinkBounce(t);
   }
 
   solve(q) {
@@ -387,17 +499,28 @@ export class GameWorld {
     this.emit('freeze', { id: z.id });
   }
 
+  tryPogoBounce(hit) {
+    if (hit.pogo && !hit.pogoBounced && !this.player.onGround) {
+      hit.pogoBounced = true;
+      bounce(this.player, 720);
+      this.player.invulnerable = Math.max(this.player.invulnerable, 0.16);
+    }
+  }
+
   hitTarget(hit, kind, target) {
     if (kind === 'puzzle') {
       if (elements[target.kind] === hit.tag) this.solve(target);
       this.levels.onPuzzleHit(target, hit, this.ctx);
-      return target.solved || !!target.platformId;
+      const hitSolid = target.solved || !!target.platformId;
+      if (hitSolid) this.tryPogoBounce(hit);
+      return hitSolid;
     }
     if (kind === 'liquid') { this.freezeZone(target); return false; }
     if (kind === 'wall') return true;
     if (kind === 'boss') {
       const phase = target.phase;
       const applied = this.boss.takeHit(hit);
+      this.tryPogoBounce(hit);
       if (target.phase !== phase) this.emit('bossPhase', { phase: target.phase });
       if (target.hp <= 0) this.clear();
       return applied;
@@ -409,11 +532,41 @@ export class GameWorld {
       target.hitFlash = 0.1;
       if (target.hp <= 0) this.removeEnemy(target, hit.tag);
     }
+    this.tryPogoBounce(hit);
     return true;
   }
 
+  resolveMechanismAttack(hit) {
+    if (hit.bypassShield || hit.damage >= 15) return;
+    const mechs = this.boss?.mechanisms;
+    if (!mechs?.length) return;
+    for (const mech of mechs) {
+      if (hit.dead || this.mode !== 'playing') return;
+      const key = 'mech:' + mech.id;
+      if (!mech.active || hit.hitIds.has(key) || !touched(hit, mech)) continue;
+      const phase = this.boss.body.phase;
+      if (this.boss.onMechanismHit?.(mech, hit)) {
+        hit.hitIds.add(key);
+        this.tryPogoBounce(hit);
+        if (this.boss.body.phase !== phase) this.emit('bossPhase', { phase: this.boss.body.phase });
+        if (this.boss.body.hp <= 0) this.clear();
+        if (!hit.pierce) hit.dead = true;
+      }
+    }
+  }
+
   resolveAttack(hit) {
-    const r = this.level, targets = [];
+    const r = this.level;
+    if (hit.pogo && !hit.pogoBounced && !this.player.onGround) {
+      for (const t of [...r.traps, ...this.attacks]) {
+        if (!t.dead && t.team !== 'player' && t.isPinkParry && touched(hit, t)) {
+          hit.pogoBounced = true;
+          this.triggerPinkBounce(t);
+          break;
+        }
+      }
+    }
+    const targets = [];
     function add(kind, target, bounds = target) {
       const key = kind + ':' + target.id;
       if (hit.hitIds.has(key) || target.dead || target.solved) return;
@@ -425,7 +578,14 @@ export class GameWorld {
       if (z.kind === 'water' || z.kind === 'magma') add('liquid', z, { ...z, y: z.y - 24, h: z.h + 24 });
     }
     for (const e of r.enemies) add('enemy', e);
-    if (this.boss) add('boss', this.boss.body);
+    if (this.boss) {
+      const b = this.boss.body;
+      const incomingToEmbeddedMech = b.shielded && hit.pierce && hit.vx !== 0 &&
+        this.boss.mechanisms?.some(m => m.active && overlaps(m, b) &&
+          hit.y < m.y + m.h && hit.y + hit.h > m.y &&
+          (hit.vx > 0 ? hit.x < m.x + m.w : hit.x + hit.w > m.x));
+      if (!incomingToEmbeddedMech) add('boss', b);
+    }
     if (!hit.pierce && hit.kind === 'projectile') {
       for (const tile of r.platforms) if (isActive(tile) && !isOneWay(tile)) add('wall', tile);
     }
@@ -434,6 +594,27 @@ export class GameWorld {
       if (hit.dead || this.mode !== 'playing') return;
       hit.hitIds.add(key);
       if (this.hitTarget(hit, kind, target) && !hit.pierce) hit.dead = true;
+    }
+  }
+
+  updateBossMechanisms(frame) {
+    const mechs = this.boss?.mechanisms;
+    if (!mechs?.length || this.mode !== 'playing') return;
+    const p = this.player;
+    for (const mech of mechs) {
+      if (!mech.active || !touched(p, mech)) continue;
+      const phase = this.boss.body.phase;
+      const handled = this.boss.onPlayerOverlapMechanism?.(mech, p, frame);
+      if (!handled && (mech.kind === 'orb' || mech.kind === 'switch' || (mech.kind === 'hat' && p.vy > 0))) {
+        if (this.boss.onMechanismHit?.(mech, { team: 'player', tag: 'stomp', damage: 2, stagger: 2 })) {
+          bounce(p, 760);
+          p.invulnerable = Math.max(p.invulnerable, 0.22);
+          this.audio.play('jump');
+        }
+      }
+      if (this.boss.body.phase !== phase) this.emit('bossPhase', { phase: this.boss.body.phase });
+      if (this.boss.body.hp <= 0) { this.clear(); return; }
+      if (p.cannonId) return;
     }
   }
 
@@ -486,7 +667,11 @@ export class GameWorld {
       }
     }
     this.tryInhale();
-    for (const a of this.attacks) if (!a.dead && a.team === 'player') this.resolveAttack(a);
+    for (const a of this.attacks) {
+      if (a.dead || a.team !== 'player') continue;
+      this.resolveMechanismAttack(a);
+      if (!a.dead && this.mode === 'playing') this.resolveAttack(a);
+    }
     for (const t of [...this.level.traps, ...this.attacks]) {
       if (t.dead || t.team === 'player' || this.mode !== 'playing' || !touched(t, this.player)) continue;
       if (!this.parry(t) && this.damagePlayer(t.damage ?? 1, t.id) && !t.pierce) t.dead = true;
@@ -549,12 +734,27 @@ export class GameWorld {
     else this.levels.updateLevel(DT, this.ctx);
     if (this.mode !== 'playing') return;
     this.updatePuzzles();
+    this.updateAbilityStars(DT);
+    const fireCannon = frame.pressed.jump || frame.pressed.attack || frame.pressed.inhale || frame.pressed.action;
     if (p.cannonId) {
       const c = r.cannons.find(c => c.id === p.cannonId);
-      if (frame.pressed.jump || frame.pressed.action) {
-        launchCannon(p, c);
-        this.audio.play('launch');
-        this.camera.shake(5);
+      if (c) {
+        if (fireCannon) {
+          launchCannon(p, c);
+          this.audio.play('launch');
+          this.camera.shake(5);
+        }
+      } else {
+        const mech = this.boss?.mechanisms?.find(m => m.id === p.cannonId && m.active);
+        if (!mech) p.cannonId = null;
+        else {
+          const handled = this.boss.onPlayerOverlapMechanism?.(mech, p, frame);
+          if (!handled && fireCannon) {
+            launchCannon(p, { ...mech, angle: mech.aimAngle ?? mech.angle ?? -Math.PI / 3 });
+            this.audio.play('launch');
+            this.camera.shake(5);
+          }
+        }
       }
     } else {
       this.controller.update(DT, frame);
@@ -581,6 +781,7 @@ export class GameWorld {
         if (door && this.usePortal(door)) return;
       }
       if (r.arena && !this.boss && p.x >= r.arena.triggerX) { this.enterBoss(); return; }
+      if (this.boss && !p.cannonId) this.updateBossMechanisms(frame);
     }
     this.updateAttacks();
     if (this.mode === 'playing' && !p.cannonId) this.contacts();

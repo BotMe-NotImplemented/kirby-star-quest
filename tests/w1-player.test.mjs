@@ -115,8 +115,10 @@ test('sword chains three distinct presses, accepts one buffered press and resets
   step(press('jump'));
   step(press('action', { left: true }));
   const air = attacks.at(-1);
-  assert.ok(air.y > p.y && air.y + air.h > p.y + p.h);
-  assert.ok(air.x < p.x && air.facing === -1);
+  assert.ok(air.x < p.x && air.x + air.w > p.x + p.w);
+  assert.ok(air.y < p.y && air.y + air.h > p.y + p.h);
+  assert.equal(air.move, 'sword_wheel');
+  assert.equal(air.facing, -1);
   assert.equal(air.tag, 'sword');
 });
 
@@ -223,14 +225,16 @@ test('one tier-2 sword press hits a near target once and carries the beam to a d
   assert.equal(distant.hp, 17);
 });
 
-test('the meteor hammer applies its damage and stagger to the boss once per press', () => {
+test('the meteor hammer respects boss shield and applies full damage and stagger once unshielded', () => {
   const g = world('hammer', 2);
   g.level.arena = { x: 500, w: 1150, triggerX: 500, spawn: { x: 530, y: 448 }, bossId: 'tree_elder' };
   g.enterBoss();
   assert.equal(g.player.tiers.hammer, 2);
   const b = g.boss.body;
+  b.shielded = false;
+  for (const m of g.boss.mechanisms ?? []) m.active = false;
   g.player.x = b.x - 75;
-  g.step(press('action'));
+  g.step(press('attack'));
   assert.equal(b.hp, b.maxHp - 6);
   assert.equal(b.stagger, 7);
   ticks(20, () => g.step());
@@ -238,18 +242,18 @@ test('the meteor hammer applies its damage and stagger to the boss once per pres
   assert.equal(b.stagger, 7);
 });
 
-test('the inhale box follows movement and facing, and only Up enables inhale while equipped', () => {
+test('the inhale box follows movement and facing, and dedicated Inhale works directly even while equipped', () => {
   const { controller, p, step, bursts, sounds, attacks } = unit();
   assert.equal(controller.takeMouthful('flame'), false);
-  step(hold('action', 'right'));
+  step(hold('inhale', 'right'));
   assert.equal(p.spriteKey, 'kirby_inhale');
-  assert.ok(Math.abs(p.intake.x + p.intake.w - p.x - p.w - 154) < 1e-7);
+  assert.ok(Math.abs(p.intake.x + p.intake.w - p.x - p.w - 159) < 1e-7);
   const right = p.intake;
-  step(hold('action', 'left'));
+  step(hold('inhale', 'left'));
   assert.equal(p.facing, -1);
-  assert.ok(Math.abs(p.x - p.intake.x - 154) < 1e-7);
+  assert.ok(Math.abs(p.x - p.intake.x - 159) < 1e-7);
   assert.ok(p.intake.x < right.x && p.intake.y < p.y);
-  ticks(8, () => step(hold('action')));
+  ticks(8, () => step(hold('inhale')));
   assert.ok(bursts.length >= 3 && new Set(bursts.map(([, y]) => y)).size > 1);
 
   assert.equal(controller.takeMouthful('flame'), true);
@@ -263,12 +267,15 @@ test('the inhale box follows movement and facing, and only Up enables inhale whi
   assert.equal(sounds.at(-1), 'item');
   assert.ok(bursts.at(-1)[3] > 10);
 
-  step(press('action'));
+  step(press('attack'));
   assert.equal(p.inhaling, false);
   assert.ok(attacks.every(a => a.tag === 'flame'));
-  step(hold('up', 'action'));
+  // Dedicated inhale works directly without holding Up even while wearing Flame!
+  step(hold('inhale'));
   assert.equal(p.inhaling, true);
+  assert.equal(p.directInhale, true);
   assert.equal(controller.takeMouthful('neutral'), true);
+  assert.equal(p.ability, 'flame');
   step(press('down'));
   assert.equal(p.ability, 'flame');
   assert.equal(p.mouthfulType, null);
@@ -429,4 +436,85 @@ test('jump and landing spring back to scale one without changing the collision b
   assert.deepEqual([p.hp, p.airPuffsLeft, p.scaleX, p.scaleY], [6, 4, 1, 1]);
   assert.deepEqual(p.lastSafeAnchor, level.spawn);
   assert.equal(p.anchor, 'bottom-center');
+});
+
+test('V2 multi-move derivations: neutral air puff, flame stream/dash, sword pogo/spin, ice ring/lance, hammer wheel/flip & zero-frame cancels', () => {
+  // 1) Neutral explicit Attack fires short-range Air Puff Pop (~113px, damage 1):
+  const n = unit({ ability: 'neutral' });
+  n.step(press('attack'));
+  assert.equal(n.attacks.length, 2);
+  assert.ok(n.attacks.every(a => a.move === 'air_puff' && a.damage === 1));
+
+  // 2) Flame: Slide + Attack triggers Flame Dash with contact protection; Puff + Attack instant-cancels float:
+  const f = unit({ ability: 'flame' });
+  f.step(press('slide'));
+  assert.ok(f.p.slideTime > 0 && f.p.invulnerable >= 0.16);
+  f.step(press('attack'));
+  assert.equal(f.attacks.at(-1).move, 'flame_dash');
+  assert.ok(f.p.vx > 500 && f.p.invulnerable >= 0.22);
+  // 0-frame Jump cancel out of Flame Dash / recovery:
+  f.step(press('jump'));
+  assert.equal(f.p.cooldown, 0);
+  assert.ok(f.p.vy < -700);
+  // Puff -> Attack instant exhale on same tick:
+  f.step(press('jump'));
+  assert.ok(f.p.floatTime > 0);
+  f.step(press('attack'));
+  assert.equal(f.p.floatTime, 0);
+
+  // 3) Sword: Charged Spin Cleave (>=0.28s hold & release) + Down + Air Pogo Slash bounce:
+  const s = unit({ ability: 'sword' });
+  s.step(press('attack'));
+  ticks(20, () => s.step(hold('attack')));
+  s.step({ ...EMPTY_INPUT, released: { attack: true } });
+  const spin = s.attacks.at(-1);
+  assert.equal(spin.move, 'spin_cleave');
+  assert.ok(spin.x < s.p.x && spin.x + spin.w > s.p.x + s.p.w && spin.damage >= 5);
+
+  const gw = world('sword', 1);
+  const foe = enemy('pogo-foe', gw.player.x + 6, 462, { hp: 8 });
+  gw.level.enemies.push(foe);
+  Object.assign(gw.player, { y: 395, vy: 180, onGround: false, groundId: null });
+  gw.step(press('attack', { down: true }));
+  assert.ok(gw.attacks.some(a => a.move === 'pogo_slash' && a.pogo));
+  assert.ok(foe.hp < 8 && gw.player.vy < -700, 'downward pogo slash bounces Kirby upward');
+
+  // 4) Ice: Air 360° Crystal Ice Ring + Slide -> Ice Skate Lance:
+  const ice = unit({ ability: 'ice' });
+  ice.step(press('jump'));
+  ice.step(press('attack'));
+  assert.equal(ice.attacks.at(-1).move, 'ice_ring');
+  for (let i = 0; !ice.p.onGround && i < 60; i++) ice.step();
+  ice.step(press('slide'));
+  ice.step(press('attack'));
+  assert.equal(ice.attacks.at(-1).move, 'ice_lance');
+
+  // 5) Hammer: Air 360° Giant Hammer Wheel + Charged Blazing Grand Hammer Flip (>=0.32s hold & release) + 0-frame Slide cancel:
+  const h = unit({ ability: 'hammer' });
+  h.step(press('jump'));
+  h.step(press('attack'));
+  assert.equal(h.attacks.at(-1).move, 'hammer_wheel');
+  for (let i = 0; !h.p.onGround && i < 60; i++) h.step();
+  h.step(press('attack'));
+  assert.ok(h.p.cooldown > 0);
+  // 0-frame Slide cancel immediately overrides Hammer recovery cooldown!
+  h.step(press('slide'));
+  assert.equal(h.p.cooldown, 0);
+  assert.ok(h.p.slideTime > 0);
+  ticks(16, () => h.step());
+  h.step(press('attack'));
+  ticks(22, () => h.step(hold('attack')));
+  h.step({ ...EMPTY_INPUT, released: { attack: true } });
+  assert.ok(h.attacks.some(a => a.move === 'grand_hammer' && a.damage >= 7));
+
+  // 6) Neutral enemy inhaled while wearing an ability keeps ability hat and spits Star Bullet:
+  const keepHat = world('sword', 1);
+  keepHat.level.enemies.push(enemy('waddle-1', keepHat.player.x + 70, keepHat.player.y, { copyTag: 'neutral', hp: 1 }));
+  keepHat.step(press('inhale'));
+  assert.equal(keepHat.player.mouthfulType, 'neutral');
+  assert.equal(keepHat.player.ability, 'sword');
+  keepHat.step(press('attack'));
+  assert.equal(keepHat.player.mouthfulType, null);
+  assert.equal(keepHat.player.ability, 'sword');
+  assert.ok(keepHat.attacks.some(a => a.tag === 'star'));
 });

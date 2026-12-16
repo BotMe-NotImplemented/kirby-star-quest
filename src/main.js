@@ -1,9 +1,14 @@
+import { ABILITY_NAMES } from './config/constants.js';
 import { AssetLoader } from './engine/assetLoader.js';
-import { Input, keyCodeFor } from './engine/input.js';
+import { GAMEPLAY_ACTIONS, Input, formatKeyLabel, keyCodeFor } from './engine/input.js';
 import { Renderer, formatTime } from './engine/renderer.js';
 import { GameWorld } from './game/GameWorld.js';
 import { STAGES } from './levels/index.js';
 import { createProgressionSystem, createAudioSystem, WORKSHOP, CARDS, LORE } from './systems/index.js';
+
+function safeStorage() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
 
 const $ = selector => document.querySelector(selector);
 const shell = $('#game'), map = $('#map'), stages = $('#stages');
@@ -12,12 +17,12 @@ const touchControls = document.querySelectorAll('[data-control]');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const assets = new AssetLoader();
 const renderer = new Renderer($('#scene'), assets);
-const input = new Input();
+const input = new Input({ storage: safeStorage() });
 const progress = createProgressionSystem();
 const audio = createAudioSystem();
 const world = new GameWorld({ progression: progress, audio, onEvent: handleEvent });
 const state = progress.state;
-let selected = 0, panel = null, noticeUntil = 0, lastFrame = 0, lastMap = -Infinity;
+let selected = 0, panel = null, rebindingAction = null, noticeUntil = 0, lastFrame = 0, lastMap = -Infinity;
 const icon = (name, cls = '') => '<svg aria-hidden="true" class="icon ' + cls + '"><use href="#i-' + name + '"/></svg>';
 const button = (action, name, style = 'secondary') =>
   '<button type="button" data-action="' + action + '" class="' + style + '">' + name + '</button>';
@@ -27,7 +32,31 @@ const mapButton = () => button('home', '返回关卡地图', 'quiet');
 const stash = () => '<div class="stash"><span>' + icon('coin') + state.coins + ' 星星币</span><span>'
   + icon('scroll') + state.scrolls + ' 进化卷轴</span></div>';
 const mapKeys = [['← →', '选择关卡'], ['Enter', '开始冒险'], ['Tab', '切换按钮']];
-const playKeys = [['A D', '移动'], ['空格', '跳跃 / 漂浮'], ['J', '吸入 / 攻击'], ['↓', '吞下'], ['K', '滑铲'], ['Esc', '暂停']];
+
+function shortKeys(action, max = 2) {
+  const keys = input.keysFor(action).slice(0, max).map(formatKeyLabel);
+  return keys.length ? keys.join(' / ') : '未绑定';
+}
+
+function getPlayKeys() {
+  const left = formatKeyLabel(input.keysFor('left')[0]);
+  const right = formatKeyLabel(input.keysFor('right')[0]);
+  return [
+    [left + ' ' + right, '移动'],
+    [shortKeys('jump', 2), '跳跃 / 浮空'],
+    [shortKeys('attack', 2), '攻击'],
+    [shortKeys('inhale', 2), '吸入'],
+    [shortKeys('slide', 2), '滑铲闪避'],
+    [shortKeys('drop', 1), '吐出能力'],
+    ['Esc', '暂停'],
+  ];
+}
+
+function refreshGuide() {
+  const inStage = shell.classList.contains('in-stage');
+  $('#guide').innerHTML = (inStage ? getPlayKeys() : mapKeys)
+    .map(([key, text]) => '<span><kbd>' + key + '</kbd>' + text + '</span>').join('');
+}
 
 function updateToolbar() {
   $('#coin-total').textContent = state.coins;
@@ -75,8 +104,7 @@ function switchScreen(inStage) {
   shell.classList.toggle('in-stage', inStage);
   map.hidden = inStage;
   $('.pause').hidden = $('.touch').hidden = !inStage;
-  $('#guide').innerHTML = (inStage ? playKeys : mapKeys)
-    .map(([key, text]) => '<span><kbd>' + key + '</kbd>' + text + '</span>').join('');
+  refreshGuide();
   updateToolbar();
   notice.hidden = true;
   lastMap = -Infinity;
@@ -115,9 +143,19 @@ function handleEvent(event) {
     case 'trialStart': say('隐藏试炼  ·  通过浮岛，前往星门'); break;
     case 'trialClear': say('试炼成功！大梦之星 +1  ·  进化卷轴 +1'); break;
     case 'parry': say(event.method === 'spit' ? '贯通粉星！' : '反制成功！噗噗气回满', 850); break;
-    case 'inhale':
-      say(event.mouthfulType === 'super_pink_star' ? '再按 J，发射超级粉星！' : '按 ↓ 吞下  ·  J 吐出星弹', 1500);
+    case 'abilitySwap': {
+      const name = ABILITY_NAMES[event.ability] ?? event.ability;
+      const dropped = event.previous && event.previous !== 'neutral';
+      say('变身「' + name + '」！' + (dropped ? '旧能力已吐成星星道具' : '按 ' + shortKeys('attack', 1) + ' 施展多变招式'), 1500);
       break;
+    }
+    case 'inhale': {
+      const atkKey = shortKeys('attack', 1);
+      say(event.mouthfulType === 'super_pink_star'
+        ? '再按 ' + atkKey + '，发射超级粉星！'
+        : '按 ' + atkKey + ' 吐出星弹！', 1450);
+      break;
+    }
     case 'rescue': say('救生泡泡来了！心心 −1', 1100); break;
     case 'arenaChange': say('脚下的地板变成了浮台！'); break;
     case 'puzzle': if (event.kind === 'fuse') say('导火索点燃啦！'); break;
@@ -125,19 +163,43 @@ function handleEvent(event) {
 }
 
 function helpContent() {
+  const atk = shortKeys('attack', 2);
+  const inh = shortKeys('inhale', 2);
+  const jmp = shortKeys('jump', 2);
+  const sld = shortKeys('slide', 2);
+  const drp = shortKeys('drop', 1);
   const tips = [
-    ['跑跳与滑铲', '<kbd>A D</kbd> 或 ← → 移动，<kbd>空格</kbd> / Z 跳跃。长按跳得更高，<kbd>K</kbd> / C 滑铲。'],
-    ['三口噗噗气', '空中再按跳跃键可漂浮三次。落地、踩怪或反制粉星都会回满。<kbd>↓</kbd> + 跳跃可穿过云台。'],
-    ['吸入与变身', '按住 <kbd>J</kbd> / X 吸入，松开再按吐出星弹。含住怪物时按 <kbd>↓</kbd> / S 吞下，<kbd>Q</kbd> 丢弃能力。'],
-    ['元素解谜', '变身后按 J 出招。火焰点火融冰，宝剑割绳除藤，寒冰冻结水面和怪物，巨锤击碎铁箱、敲下木桩。'],
-    ['亮粉反制星', '从上方踩中，或贴近时再按跳跃反弹。也能吸入后吐出贯通粉星。变身时按住 <kbd>↑</kbd> + J 吸入。'],
-    ['风车、炮桶和星门', '借气流升空。进入炮桶后按跳跃或 J 发射。靠近星门按 <kbd>↑</kbd> / W 进入或返回，完成试炼可领星星与卷轴。'],
-    ['掉落与重战', '掉坑损失一颗心，泡泡送你回安全地面。番茄和首领门都可存进度。失败后按 <kbd>R</kbd> / 空格立即再战。'],
-    ['挑战闪耀皇冠', '收齐三颗大梦之星，在目标时间内满心通关，至少反制两次。<kbd>Esc</kbd> 暂停，<kbd>M</kbd> 静音，<kbd>B</kbd> 切换音乐。'],
+    ['零僵直跑跳与滑铲闪避', '默认支持 WASD 与方向键双套手感！按 <kbd>' + jmp + '</kbd> 跳跃，按 <kbd>' + sld + '</kbd> 滑铲闪避（带无敌帧，还能滑铲接跳取消硬直）。'],
+    ['三口噗噗气与空中取消', '空中连按 <kbd>' + jmp + '</kbd> 鼓气浮空。浮空时随时按 <kbd>' + atk + '</kbd> 可零帧吐气立刻出招！<kbd>↓</kbd> + 跳跃穿过云台。'],
+    ['独立吸入与能力星互换', '按 <kbd>' + inh + '</kbd> 吸入元素怪物立即自动变身！已装备能力时吸新能力，旧能力会吐成弹跳能力星，按 <kbd>' + drp + '</kbd> 也能随时吐出并吸回。'],
+    ['单键多招式派生', '按 <kbd>' + atk + '</kbd> 攻击：点按连招、长按喷火/蓄力大回旋斩/爆炎满贯锤、空中 360° 旋风招式、宝剑空中 <kbd>↓</kbd>+攻击还能下劈弹跳！'],
+    ['亮粉反制星与不丢帽吐星', '变身状态下也能按 <kbd>' + inh + '</kbd> 吸入普通怪或亮粉反制星，再按 <kbd>' + atk + '</kbd> 吐出贯通超级粉星，头上的能力帽依然保留！'],
+    ['首领护盾与解谜机关', '首领开启护盾时，留意画面提示横幅（💡）：对树嘴吐星、踩企鹅闪光礼帽与聚光灯、坐甲板防空炮、点亮星座封印球即可破防！'],
+    ['风车、炮桶和隐藏试炼', '进入炮桶后按跳跃或攻击发射。靠近星门按 <kbd>↑ / W</kbd> 进入隐藏试炼，通关可赢取大梦之星与进化卷轴。'],
+    ['自定义键位与闪耀皇冠', '点击顶部或暂停菜单的「键位设置」可自由改键并自动保存。收齐三颗大梦之星、满心限时通关且反制两次即可摘取闪耀皇冠！'],
   ];
   return heading('操作说明', 'help') + '<div class="guide-grid">' + tips.map(([title, text]) =>
     '<article><h3>' + title + '</h3><p>' + text + '</p></article>').join('') + '</div>'
-    + actions(button('back', '知道啦', 'primary'));
+    + actions(button('keys', '⌨️ 键位设置'), button('back', '知道啦', 'primary'));
+}
+
+function keysContent(message) {
+  const rows = GAMEPLAY_ACTIONS.map(item => {
+    const active = rebindingAction === item.id;
+    const chips = active
+      ? '<span class="waiting-tip">请按下新按键… (Esc 取消)</span>'
+      : '<span class="key-chips">' + input.keysFor(item.id).map(code => '<kbd>' + formatKeyLabel(code) + '</kbd>').join('') + '</span>';
+    return '<button type="button" class="key-row' + (active ? ' listening' : '')
+      + '" data-action="rebind" data-id="' + item.id + '"><span class="key-label">'
+      + item.label + '</span>' + chips + '</button>';
+  }).join('');
+  const status = message || (rebindingAction
+    ? '正在等待按键输入… 按 Esc 可取消修改。'
+    : '点击任意动作即可绑定新按键（默认同时支持 WASD + J/K/U/L 与 方向键 + Z/X/C/V）。');
+  return heading('键位设置', 'key')
+    + '<p role="status"><span class="feedback">' + status + '</span></p>'
+    + '<div class="keymap-grid">' + rows + '</div>'
+    + actions(button('reset-keys', '恢复默认键位'), button('back', '完成返回', 'primary'));
 }
 
 function workshopContent(message) {
@@ -208,6 +270,7 @@ function resetControls() {
 }
 function closePanel() {
   panel = null;
+  rebindingAction = null;
   if (dialog.open) dialog.close();
   resetControls();
   lastFrame = performance.now();
@@ -216,10 +279,12 @@ function closePanel() {
 function showPanel(name, extra) {
   if (world.mode === 'playing') world.pause();
   resetControls();
+  if (name !== 'keys') rebindingAction = null;
   panel = name;
-  dialog.classList.toggle('wide', ['help', 'workshop', 'gallery', 'lore'].includes(name));
+  dialog.classList.toggle('wide', ['help', 'workshop', 'gallery', 'lore', 'keys'].includes(name));
   const content = {
     help: helpContent,
+    keys: () => keysContent(extra),
     workshop: () => workshopContent(extra),
     gallery: () => galleryContent(extra),
     lore: () => heading('怪物图鉴', 'book') + '<div class="lore">' + LORE.map(entry =>
@@ -228,17 +293,20 @@ function showPanel(name, extra) {
     defeat: defeatContent, clear: victoryContent,
     pause: () => heading('冒险暂停', 'pause') + '<p>' + world.stage.name + '　·　目标 ' + formatTime(world.stage.parSeconds) + '</p>'
       + actions(button('resume', '继续冒险', 'primary big'), button('retry', world.boss ? '立即重战 Boss' : '回到存档点'),
-        button('workshop', '营地升级'), button('help', '操作说明'), mapButton()),
+        button('keys', '键位设置'), button('workshop', '营地升级'), button('help', '操作说明'), mapButton()),
   };
   dialogBody.innerHTML = content[name]();
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   drawPreviews();
-  const target = dialogBody.querySelector('.primary:enabled') ?? dialogBody.querySelector('button:enabled');
+  const target = rebindingAction
+    ? dialogBody.querySelector('.key-row.listening')
+    : (dialogBody.querySelector('.primary:enabled') ?? dialogBody.querySelector('button:enabled'));
   target?.focus({ preventScroll: true });
 }
 
 function back() {
+  rebindingAction = null;
   if (panel === 'lore') showPanel('gallery');
   else if (panel === 'pause') world.resume();
   else if (panel === 'defeat' || panel === 'clear') world.toMap();
@@ -281,7 +349,18 @@ shell.addEventListener('click', event => {
     case 'start': start(); break;
     case 'next': selectStage(selected + 1); start(); break;
     case 'home': world.toMap(); break;
-    case 'help': case 'workshop': case 'gallery': case 'lore': showPanel(action); break;
+    case 'help': case 'workshop': case 'gallery': case 'lore': case 'keys': showPanel(action); break;
+    case 'rebind':
+      rebindingAction = rebindingAction === id ? null : id;
+      showPanel('keys');
+      break;
+    case 'reset-keys':
+      rebindingAction = null;
+      input.resetBindings();
+      refreshGuide();
+      audio.play('item');
+      showPanel('keys', '已恢复默认双套键位（WASD + 方向键同时生效）！');
+      break;
     case 'buy': purchase(id); break;
     case 'draw': {
       const card = progress.draw();
@@ -296,11 +375,44 @@ shell.addEventListener('click', event => {
     case 'fullscreen': toggleFullscreen(); target.blur(); break;
   }
 });
-dialog.addEventListener('cancel', event => { event.preventDefault(); back(); });
+dialog.addEventListener('cancel', event => {
+  event.preventDefault();
+  if (panel === 'keys' && rebindingAction) {
+    rebindingAction = null;
+    showPanel('keys', '已取消按键修改。');
+    return;
+  }
+  back();
+});
 dialog.addEventListener('click', event => { if (event.target === dialog) back(); });
 document.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 const spaceButton = (event, code) => code === 'Space' ? event.target.closest?.('button:not([data-control])') : null;
 window.addEventListener('keydown', event => {
+  if (dialog.open && panel === 'keys' && rebindingAction) {
+    event.preventDefault();
+    if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
+    const code = keyCodeFor(event);
+    if (code === 'Escape') {
+      rebindingAction = null;
+      showPanel('keys', '已取消按键修改。');
+      return;
+    }
+    if (['Enter', 'Tab'].includes(code)) {
+      showPanel('keys', 'Enter 与 Tab 为菜单导航保留键，请换一个按键。');
+      return;
+    }
+    const meta = GAMEPLAY_ACTIONS.find(a => a.id === rebindingAction);
+    const targetAction = rebindingAction;
+    rebindingAction = null;
+    if (input.bindKey(targetAction, code)) {
+      audio.play('item');
+      refreshGuide();
+      showPanel('keys', '已将「' + (meta?.label ?? targetAction) + '」绑定为 ' + formatKeyLabel(code));
+    } else {
+      showPanel('keys', '无法绑定该按键，请换一个按键。');
+    }
+    return;
+  }
   if (dialog.open && event.repeat && (event.code === 'Enter' || event.key === 'Enter')) {
     event.preventDefault();
     return;
@@ -309,8 +421,10 @@ window.addEventListener('keydown', event => {
   const code = keyCodeFor(event);
   if (!event.repeat) audio.unlock();
   if (code === 'KeyM' || code === 'KeyB') {
-    if (!event.repeat) toggleSound(code === 'KeyM' ? 'sound' : 'bgm');
-    return;
+    if (!event.repeat && !input.keyMap[code]) {
+      toggleSound(code === 'KeyM' ? 'sound' : 'bgm');
+      return;
+    }
   }
   if (dialog.open) {
     const action = spaceButton(event, code)?.dataset.action;
@@ -320,7 +434,11 @@ window.addEventListener('keydown', event => {
     }
     return;
   }
-  if (code === 'Slash' && !event.repeat) { event.preventDefault(); showPanel('help'); return; }
+  if (code === 'Slash' && !event.repeat && !input.keyMap[code]) {
+    event.preventDefault();
+    showPanel('help');
+    return;
+  }
   if (world.mode === 'map') {
     const direction = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[code];
     if (direction) {
@@ -336,10 +454,10 @@ window.addEventListener('keydown', event => {
     }
     return;
   }
-  if (code === 'Escape' || code === 'KeyP') {
+  if (code === 'Escape' || (code === 'KeyP' && !input.keyMap[code])) {
     event.preventDefault();
     if (!event.repeat) world.pause();
-  } else if (code === 'KeyR' && !event.repeat) world.retry();
+  } else if (code === 'KeyR' && !event.repeat && !input.keyMap[code]) world.retry();
   else if (!spaceButton(event, code) && input.key(event, true)) syncTouchControls();
 });
 window.addEventListener('keyup', event => {
@@ -379,10 +497,12 @@ function animate(now) {
     } else if (world.mode === 'playing') {
       world.advance(dt, () => input.consume());
       renderer.render(world);
-      const touchAction = $('[data-control="action"]');
-      const p = world.player;
-      const text = p.cannonId ? '发射' : p.mouthfulType ? '吐出' : p.ability === 'neutral' ? '吸入' : '攻击';
-      if (touchAction.textContent !== text) touchAction.textContent = text;
+      const touchAttack = $('[data-control="attack"]');
+      if (touchAttack) {
+        const p = world.player;
+        const text = p.cannonId ? '发射' : p.mouthfulType ? '吐出' : '攻击';
+        if (touchAttack.textContent !== text) touchAttack.textContent = text;
+      }
     }
     if (now >= noticeUntil) notice.hidden = true;
     audio.update();

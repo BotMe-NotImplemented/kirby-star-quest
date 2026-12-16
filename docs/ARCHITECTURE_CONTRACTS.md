@@ -1,6 +1,6 @@
-# 梦星大冒险 · P1 architecture contracts
+# 梦星大冒险 · Architecture Contracts (V2)
 
-**Version 1 · Frozen integration surface**
+**Version 2 · Decoupled Ergonomic Controls, Ability-Star Swap & Boss Puzzle-Mechanism Bus**
 
 Runtime entry is `index.html` → `src/main.js` → `src/game/GameWorld.js`. The browser build of 星之卡比 · 梦星大冒险 uses the bundled PNG artwork. The asset identifiers are stable pipeline keys. W1–W4 implement player mechanics, four stages, boss encounters and progression behind the exports below.
 
@@ -29,7 +29,7 @@ Run `node server.mjs` from the repository root with Node 20 or newer. Open `http
 ~~~ts
 type Point = { x: number, y: number }
 type Rect = Point & { w: number, h: number }
-type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'action' | 'slide' | 'drop'
+type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'attack' | 'inhale' | 'action' | 'slide' | 'drop'
 type Buttons = Partial<Record<Action, boolean>>
 type InputFrame = { held: Buttons, pressed: Buttons, released: Buttons }
 type Ability = 'flame' | 'sword' | 'ice' | 'hammer'
@@ -45,18 +45,19 @@ type Stats = {
 }
 ~~~
 
-`new Input()` in `engine/input.js` exposes `key(event, down)`, `set(source, action, down)`, `consume()` and `reset()`. Sources are key codes or pointer IDs. Multiple sources may hold one action. Press/release maps contain true edges, omitted keys mean false, and a tap between ticks may set both. The first simulated tick consumes the edge. Use `EMPTY_INPUT` for an idle tick.
+`new Input({ storage?, key? })` in `engine/input.js` exposes `key(event, down)`, `set(source, action, down)`, `consume()`, `reset()`, `bindKey(action, code)`, `resetBindings()`, `getBindings()` and `keysFor(action)`. Custom keybindings persist under `dream-star.keymap.v2` (`KEYMAP_STORAGE_KEY`). Both dual-handed layouts are active simultaneously out of the box, while synthetic legacy `action` frames remain supported for automated tests.
 
-| Input | Gameplay | Shell |
-| --- | --- | --- |
-| A/D, ←/→ | Move | Arrows choose a stage |
-| W/S, ↑/↓ | Enter or return through a door, swallow, drop with Jump | Arrows choose a stage |
-| Space / Z | Jump, puff, aerial pink counter, launch | Space retries on defeat |
-| J / X | Hold to inhale or attack, press again to spit, launch | — |
-| ↑ + J | Inhale while equipped | — |
-| K / C, Q | Slide, discard | — |
-| Esc / P, R | Pause, reload current checkpoint | Esc goes back, R retries defeat |
-| Enter / Tab, M / B | — | Confirm / focus, mute / music |
+| Input (WASD / Arrow) | Action | Gameplay | Shell |
+| --- | --- | --- | --- |
+| A/D, ←/→ | `left` / `right` | Move with instant turnaround | Arrows choose a stage |
+| W/S, ↑/↓ | `up` / `down` | Enter/return portal, crouch, drop with Jump, aerial pogo | Arrows choose a stage |
+| K / Space, Z | `jump` | 0-frame cancel jump, air puff, aerial pink counter, cannon fire | Space retries on defeat |
+| J, X | `attack` | Multi-move attacks (tap / hold / air / slide-dash / pogo), spit, cannon fire | — |
+| U / I, C | `inhale` | Direct inhale at any time, instant elemental transform & ability-star swap | — |
+| L / Shift, V | `slide` | 0-frame cancel slide dodge (0.18 s i-frames) + Slide→Jump momentum cancel | — |
+| Q | `drop` | Pop equipped copy ability out as a bouncing re-inhalable `abilityStar` | — |
+| Esc / P, R | — | Pause, reload current checkpoint | Esc goes back, R retries defeat |
+| Enter / Tab, M / B | — | — | Confirm / focus, mute / music |
 
 `GameWorld` is a named export. Its public entry points are below. The optional `levels` override is a complete W2 module object for deterministic test rooms.
 
@@ -102,6 +103,7 @@ interface Context {
   readonly checkpointMode: CheckpointMode
   spawnProjectile(spec: AttackSpec): Attack
   spawnHitbox(spec: AttackSpec): Attack
+  dropAbilityStar(ability: Ability, opts?: Partial<AbilityStar>): AbilityStar | null
   spit(): boolean
   damagePlayer(amount?: number, source?: string | number): boolean
   collect(item: Pickup): boolean
@@ -164,12 +166,14 @@ interface PlayerController {
   reset(spawn: Point, loadout: Loadout): void
   update(dt: number, input: InputFrame): void
   takeMouthful(type: Exclude<Mouthful, null>): boolean
+  equipAbility(ability: CopyTag): boolean
 }
 ~~~
 
 - Create the `player` object immediately and preserve its identity. `reset` replaces its fields in place with a fresh body, neutral ability, full HP and puffs, null intake and mouthful, and the spawn anchor. World placement restores carried ability, optional HP and optional mouthful after reset. The factory may be reused for many runs.
-- Consume edge-triggered changes, call `movePlayer` once, compute the final world-space intake rectangle, then pose. Stop or shorten jump on release. A jump near landing buffers instead of wasting a puff. Landing on any walkable surface, an enemy stomp or a pink bounce refills `airPuffsLeft = maxAirPuffs`. Combat consumes no stamina.
-- While inhaling, expose `inhaling = true` and `intake`. Core selects one target with pink priority and calls `takeMouthful`. Return true only when actually accepting it. The core removes the accepted source. The next Action edge delegates to `ctx.spit()`. Down copies an elemental donor or consumes a neutral mouthful. A super pink star remains available to spit. Q discards. K slides with a short following hitbox.
+- Consume edge-triggered changes, call `movePlayer` once, compute the final world-space intake rectangle (`185 px` ahead), then pose. Never lock `vx = 0` during normal ground/air attacks. Pressing `jump` or `slide` cancels attack recovery, charge, or active inhale on frame 0; `slide` (`0.24 s`) grants `0.18 s` dodge invulnerability and cancels smoothly into a momentum jump. Pressing `attack` while floating/puffed immediately exhales and attacks on the same tick.
+- While inhaling, `GameWorld` pulls nearby inhalable enemies, `isPinkParry` stars/traps, and `world.abilityStars` (`grace <= 0`) gently toward Kirby's mouth. Capturing an elemental donor via `inhale` or capturing any `abilityStar` immediately transforms Kirby via `equipAbility` (no `↓` required) and pops out any replaced ability as a bouncing `abilityStar` (`ttl: 18`, `grace: 0.42`), emitting `abilitySwap`. Pressing `Q` (`drop`) also spawns a bouncing `abilityStar` so the player can re-inhale it anytime. Capturing a `neutral` enemy or `isPinkParry` star sets `mouthfulType` without clearing Kirby's equipped `ability`.
+- Multi-move derivations on `attack`: Neutral fires a short-range Air Puff Pop; `flame` offers Fireball tap, continuous Flamethrower hold (`>= 0.16 s`) and Flame Dash (`Slide/Rush + attack`); `sword` offers 3-hit ground combo (plus full-HP Tier-2 beam), 360° Aerial Sword Wheel, `Down + Air` Pogo Slash bounce, and Charged Spin Cleave (`>= 0.28 s` hold & release); `ice` offers Frost Breath tap/hold, 360° Crystal Ice Ring in air, and Ice Skate Lance (`Slide/Rush + attack`); `hammer` offers Star Mallet Smash + shockwave, 360° Giant Hammer Wheel in air, and Blazing Grand Hammer Flip (`>= 0.32 s` hold & release).
 - Maintain `parryWindow` in seconds for a fresh airborne Jump edge. Core tests downward crossing independently. W1 never increments the parry count or awards pickups directly.
 
 | Copy tag | Tier I | Tier II name and attack shape | Puzzle bus |
@@ -339,14 +343,23 @@ type Attack = AttackSpec & {
 export function createBossEncounter(bossId: BossId, ctx: Context): Encounter
 type BossBody = Body & Visual & {
   id: BossId, name: string, hp: number, maxHp: number, phase: number,
-  phaseCount: number, stagger: number, stunned: number, state: string
+  phaseCount: number, stagger: number, stunned: number, state: string,
+  shielded?: boolean, shieldLabel?: string
+}
+type BossMechanism = Rect & {
+  id: string, kind: 'mouth' | 'hat' | 'switch' | 'cannon' | 'orb' | 'hatch',
+  active: boolean, lit?: boolean, gleam?: number, aimAngle?: number, label?: string
 }
 type Telegraph = Rect & { kind: 'pink' | 'column', progress: number }
 interface Encounter {
   readonly body: BossBody
   readonly telegraphs: Telegraph[]
+  readonly mechanisms?: BossMechanism[]
+  puzzleHint?: string
   update(dt: number): void
   takeHit(hit: Attack): boolean
+  onMechanismHit?(mech: BossMechanism, hit: Attack | { team: 'player', tag: string, damage: number, stagger: number }): boolean
+  onPlayerOverlapMechanism?(mech: BossMechanism, player: Player, input: InputFrame): boolean
   dispose(): void
 }
 type ProgressCard = { name: string, phase: number, phaseCount: number, progress: number }

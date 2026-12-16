@@ -5,7 +5,7 @@ import { createStaticServer } from '../server.mjs';
 import { ASSET_MANIFEST } from '../src/config/assetManifest.js';
 import { DT, RULES, VIEW, BOSS_IDS, ENEMY_TAGS } from '../src/config/constants.js';
 import { AssetLoader } from '../src/engine/assetLoader.js';
-import { Input, keyCodeFor } from '../src/engine/input.js';
+import { GAMEPLAY_ACTIONS, Input, KEYMAP_STORAGE_KEY, formatKeyLabel, keyCodeFor } from '../src/engine/input.js';
 import { Renderer, formatTime } from '../src/engine/renderer.js';
 import {
   FixedStepper, beatState, bounce, createBody, enterCannon, launchCannon,
@@ -330,15 +330,17 @@ test('a pink stomp destroys the shot, bounces, refills and stops exactly 45 ms o
   assert.throws(() => c.advance(Infinity, () => {}), RangeError);
 });
 
-test('pink inhale is counted once on spit, pierces multiple targets and staggers a boss only once', () => {
+test('pink inhale is counted once on spit, pierces multiple targets and staggers or unshields a boss', () => {
   const g = start(), p = g.player;
   g.enterBoss();
+  g.boss.body.shielded = false;
+  for (const m of g.boss.mechanisms ?? []) m.active = false;
   g.spawnProjectile({ team: 'hostile', isPinkParry: true, x: p.x + 90, y: p.y, w: 50, h: 50 });
-  g.step(press('action'));
+  g.step(press('inhale'));
   assert.equal(p.mouthfulType, 'super_pink_star');
   assert.equal(g.stageStats.pinkParries, 0);
   g.step();
-  g.step(press('action'));
+  g.step(press('attack'));
   const shot = g.attacks.find(a => a.tag === 'super_pink_star');
   assert.ok(shot.pierce && shot.w > p.w && shot.vx >= 1000);
   assert.equal(g.stageStats.pinkParries, 1);
@@ -353,20 +355,43 @@ test('pink inhale is counted once on spit, pierces multiple targets and staggers
   assert.equal(g.stageStats.pinkParries, 1);
 });
 
-test('W1 inhales each donor, swallows, attacks without stamina, drops and slides', () => {
+test('W1 direct inhale auto-transforms, pops out ability stars on swap or drop, and re-inhales to swap back', () => {
   for (const stage of STAGES) {
     const g = start(stage.id), p = g.player;
     p.x = 390;
-    g.step(press('action'));
-    assert.equal(p.mouthfulType, stage.element);
-    g.step(press('down'));
-    assert.equal(p.ability, stage.element);
-    g.step(press('action'));
+    g.step(press('inhale'));
+    assert.equal(p.ability, stage.element, 'direct inhale auto-transforms without pressing Down');
+    assert.equal(p.mouthfulType, null);
+    g.step(press('attack'));
     assert.ok(g.attacks.some(a => a.tag === stage.element));
+
+    // Pressing Q (drop) spawns a bouncing abilityStar that can be re-inhaled after grace!
     g.step(press('drop'));
     assert.equal(p.ability, 'neutral');
+    assert.equal(g.abilityStars.length, 1);
+    assert.equal(g.abilityStars[0].ability, stage.element);
+    times(30, () => g.step());
+    assert.equal(g.abilityStars[0].grace, 0);
+    p.facing = Math.sign(g.abilityStars[0].x - p.x) || 1;
+    p.x = g.abilityStars[0].x - p.facing * 65;
+    g.step(press('inhale'));
+    assert.equal(p.ability, stage.element);
+    assert.equal(g.abilityStars.length, 0);
+
+    // Inhaling a new elemental donor while equipped swaps immediately and pops out the old ability star!
+    const swapTag = stage.element === 'flame' ? 'ice' : 'flame';
+    g.level.enemies.push(createBody({
+      id: 'swap-donor', kind: swapTag === 'flame' ? 'ember' : 'chilly',
+      x: p.x + p.facing * 72, y: p.y, w: 48, h: 48, hp: 1,
+      spriteKey: swapTag === 'flame' ? 'enemy_ember' : 'enemy_chilly', copyTag: swapTag,
+    }));
+    g.step(press('inhale'));
+    assert.equal(p.ability, swapTag);
+    assert.equal(g.abilityStars.length, 1);
+    assert.equal(g.abilityStars[0].ability, stage.element);
+
     g.step(press('slide'));
-    assert.ok(p.slideTime > 0 && p.vx > 500);
+    assert.ok(p.slideTime > 0 && Math.abs(p.vx) > 500 && p.invulnerable >= 0.16);
   }
 });
 
@@ -508,7 +533,7 @@ test('tomato and all four boss doors restore HP; retry resets arena but preserve
     assert.equal(g.checkpointMode, 'boss_door');
     assert.equal(p.hp, p.maxHearts);
     const b = g.boss.body;
-    strike(g, b, 'star', { damage: b.hp - 1 });
+    strike(g, b, 'star', { damage: b.hp - 1, bypassShield: true });
     g.step();
     assert.equal(b.phase, b.phaseCount);
     if (b.phase === 3) assert.equal(g.level.platforms.filter(t => t.arenaPart).length, 3);
@@ -586,9 +611,84 @@ test('key-only keyboards, numpad arrows and modifier changes release the intende
   assert.equal(keyCodeFor({ key: ' ' }), 'Space');
   const key = { key: 'J', preventDefault() {} };
   input.key(key, true);
-  assert.equal(input.consume().pressed.action, true);
+  assert.equal(input.consume().pressed.attack, true);
   input.key({ ...key, ctrlKey: true }, false);
-  assert.equal(input.consume().released.action, true);
+  assert.equal(input.consume().released.attack, true);
+
+  // Dual-handed defaults and custom key remapping persistence:
+  const inhaleU = { key: 'u', code: 'KeyU', preventDefault() {} };
+  const inhaleC = { key: 'c', code: 'KeyC', preventDefault() {} };
+  input.key(inhaleU, true);
+  assert.equal(input.consume().pressed.inhale, true);
+  input.key(inhaleU, false);
+  assert.equal(input.consume().released.inhale, true);
+  input.key(inhaleC, true);
+  assert.equal(input.consume().pressed.inhale, true);
+  input.key(inhaleC, false);
+  input.consume();
+
+  const store = new Map();
+  const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const custom = new Input({ storage });
+  assert.equal(GAMEPLAY_ACTIONS.length, 9);
+  assert.equal(custom.bindKey('attack', 'KeyF'), true);
+  assert.equal(custom.bindKey('attack', 'Escape'), false);
+  assert.equal(formatKeyLabel('KeyF'), 'F');
+  assert.equal(formatKeyLabel('Space'), '空格');
+  assert.ok(store.has(KEYMAP_STORAGE_KEY));
+  const reloaded = new Input({ storage });
+  assert.deepEqual(reloaded.keysFor('attack'), ['KeyF']);
+  reloaded.key({ key: 'f', code: 'KeyF', preventDefault() {} }, true);
+  assert.equal(reloaded.consume().pressed.attack, true);
+  reloaded.resetBindings();
+  assert.ok(reloaded.keysFor('attack').includes('KeyJ') && reloaded.keysFor('attack').includes('KeyX'));
+});
+
+test('boss puzzle-mechanism bus routes player attacks, aerial stomp bounces, overlaps and renders cleanly', () => {
+  const g = start('stage1'), p = g.player;
+  g.enterBoss();
+  const hits = [], overlapsLog = [];
+  g.boss.puzzleHint = '踩亮星座球破除护盾！';
+  g.boss.body.shielded = true;
+  g.boss.body.shieldLabel = '星界护盾';
+  g.boss.mechanisms = [
+    { id: 'm-orb', kind: 'orb', x: p.x + 80, y: p.y - 10, w: 48, h: 48, active: true, lit: false, label: '星座球' },
+    { id: 'm-hat', kind: 'hat', x: p.x + 180, y: p.y + 10, w: 60, h: 44, active: true, gleam: 1 },
+    { id: 'm-switch', kind: 'switch', x: p.x + 260, y: p.y, w: 48, h: 48, active: true, lit: true },
+    { id: 'm-cannon', kind: 'cannon', x: p.x + 340, y: p.y, w: 62, h: 62, active: true, aimAngle: -1.0, lit: true },
+    { id: 'm-mouth', kind: 'mouth', x: p.x + 420, y: p.y, w: 54, h: 54, active: true },
+    { id: 'm-hatch', kind: 'hatch', x: p.x + 500, y: p.y, w: 64, h: 52, active: true },
+  ];
+  g.boss.onMechanismHit = (mech, hit) => {
+    hits.push([mech.id, hit.tag]);
+    mech.lit = true;
+    return true;
+  };
+  g.boss.onPlayerOverlapMechanism = (mech) => {
+    overlapsLog.push(mech.id);
+    return mech.kind === 'cannon';
+  };
+
+  // 1) Non-piercing player projectile hits active mechanism once and expires:
+  const shot = g.spawnProjectile({ team: 'player', tag: 'star', x: p.x + 70, y: p.y, w: 30, h: 30, vx: 400 });
+  g.step();
+  assert.deepEqual(hits[0], ['m-orb', 'star']);
+  assert.equal(shot.dead, true);
+
+  // 2) Aerial stomp onto 'hat' with vy > 0 triggers onMechanismHit('stomp') and bounces Kirby at 760:
+  Object.assign(p, { x: g.boss.mechanisms[1].x + 4, y: g.boss.mechanisms[1].y - 30, vy: 280, onGround: false });
+  g.step();
+  assert.ok(hits.some(([id, tag]) => id === 'm-hat' && tag === 'stomp'));
+  assert.ok(p.vy < -700);
+
+  // 3) Render abilityStars + boss shield + puzzleHint + all 6 mechanism kinds cleanly on traceCanvas:
+  g.dropAbilityStar('flame', { x: p.x + 30, y: p.y - 20 });
+  g.dropAbilityStar('sword', { x: p.x + 60, y: p.y - 20, ttl: 2.1 });
+  g.dropAbilityStar('ice', { x: p.x + 90, y: p.y - 20 });
+  g.dropAbilityStar('hammer', { x: p.x + 120, y: p.y - 20 });
+  const canvas = traceCanvas(), renderer = new Renderer(canvas);
+  renderer.render(g);
+  assert.equal(canvas.depth(), 0);
 });
 
 test('numpad and arrow keys hold independent sources across a NumLock change', () => {

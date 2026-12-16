@@ -317,6 +317,26 @@ dialog[open] .paper { animation: pop 200ms cubic-bezier(0.28, 0.8, 0.42, 1.2); }
 .lore canvas { width: 64px; height: 64px; }
 .guide-grid article { padding: 17px; }
 .guide-grid kbd { font-size: 14px; margin: 0 2px; }
+.keymap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.key-row {
+  width: 100%;
+  justify-content: space-between;
+  padding: 11px 15px;
+  border-radius: 16px;
+  border: 2px solid #f0cfa7;
+  background: #fffcf4;
+  box-shadow: 0 3px #ead0b0;
+  text-align: left;
+}
+.key-row:hover { border-color: #ee8296; background: #fff5e4; }
+.key-row.listening {
+  border-color: var(--berry);
+  background: #fff0f4;
+  box-shadow: 0 0 0 3px #ff6e9b45, 0 3px #c73864;
+}
+.key-row .key-label { font-weight: 900; color: #5b385e; font-size: 15px; }
+.key-row .key-chips { display: inline-flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.key-row .waiting-tip { color: var(--berry); font-size: 14px; font-weight: 900; }
 .feedback { color: var(--berry); font-size: 16px; }
 .touch { display: none; }
 @keyframes pop { from { transform: translateY(12px) scale(0.95); opacity: 0; } }
@@ -367,7 +387,7 @@ dialog[open] .paper { animation: pop 200ms cubic-bezier(0.28, 0.8, 0.42, 1.2); }
   .hints { justify-content: center; font-size: 14px; }
   .in-stage .frame { background: #9ce3ed; }
   .pause { min-width: 26px; }
-  .shop, .guide-grid, .lore { grid-template-columns: 1fr; }
+  .shop, .guide-grid, .lore, .keymap-grid { grid-template-columns: 1fr; }
   .collection { grid-template-columns: 1fr 1fr; }
   .paper .close { height: 31px; width: 31px; top: 20px; right: 16px; }
 }
@@ -375,7 +395,8 @@ dialog[open] .paper { animation: pop 200ms cubic-bezier(0.28, 0.8, 0.42, 1.2); }
   .touch { display: flex; justify-content: space-between; align-items: center; margin: 23px 0 0; gap: 5px; }
   .touch > div { display: flex; gap: max(4px, 0.7cqw); }
   .touch button { touch-action: none; border-radius: 50%; width: min(10.1cqw, 64px); aspect-ratio: 1; color: #fff; background: #765ea6; border: 2px solid #543e72; font-size: clamp(11px, 3cqw, 16px); box-shadow: 0 4px #49375e; }
-  .touch button[data-control="jump"], .touch button[data-control="action"] { background: var(--berry); }
+  .touch button[data-control="jump"], .touch button[data-control="attack"], .touch button[data-control="action"] { background: var(--berry); }
+  .touch button[data-control="inhale"] { background: #e86b3a; border-color: #964123; }
   .touch button.down { box-shadow: none; transform: translateY(3px); }
   .shell:fullscreen .touch { position: absolute; bottom: 4%; left: 3%; right: 3%; opacity: 0.73; }
   .key-guide { display: none; }

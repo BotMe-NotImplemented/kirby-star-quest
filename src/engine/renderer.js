@@ -684,7 +684,7 @@ function drawCannon(c, cannon, loaded) {
   box(c, 27, -42, 21, 84, 7, gold, ink, 4);
   star(c, -4, 0, 24, loaded ? pink : gold, cream, 3);
   c.restore();
-  if (loaded) label(c, '空格 / J 发射', x + w / 2, y - 65, 21, ink, 'center', cream, 6);
+  if (loaded) label(c, 'K / 空格 / J 发射', x + w / 2, y - 65, 21, ink, 'center', cream, 6);
 }
 
 function drawPortal(c, door, time) {
@@ -776,16 +776,185 @@ function hud(c, world) {
   }
   if (world.boss) {
     const b = world.boss.body;
+    const hint = world.boss.puzzleHint;
+    if (typeof hint === 'string' && hint.trim()) {
+      const text = hint.trim().startsWith('💡') ? hint.trim() : '💡 ' + hint.trim();
+      c.font = '900 19px ' + font;
+      const bw = clamp(c.measureText(text).width + 46, 340, 1020);
+      const bx = (W - bw) / 2;
+      box(c, bx, 569, bw, 42, 21, '#49365938');
+      box(c, bx, 565, bw, 42, 21, '#fff7d6f7', '#7b4366', 3);
+      box(c, bx + 5, 570, bw - 10, 32, 16, null, '#ffd863', 1.8);
+      label(c, text, W / 2, 586, 19, '#553358');
+    }
     panel(202, 619, 876, 80, 24);
     label(c, b.name, 233, 645, 23, ink, 'left');
-    label(c, b.stunned ? '晕眩！' : '阶段 ' + b.phase + ' / ' + b.phaseCount, 1047, 646, 20, '#c4396a', 'right');
+    const statusText = b.stunned ? '晕眩！' : b.shielded
+      ? (b.shieldLabel || '护盾守护 · 破解机关') : '阶段 ' + b.phase + ' / ' + b.phaseCount;
+    label(c, statusText, 1047, 646, 20, b.shielded ? '#2979b8' : '#c4396a', 'right');
     box(c, 232, 666, 816, 17, 9, '#dccddd');
-    if (b.hp > 0) box(c, 232, 666, 816 * b.hp / b.maxHp, 17, 9, gradient(c, 666, 17, '#ff9092', '#fe4178'));
+    if (b.hp > 0) {
+      const barColors = b.shielded ? ['#8ee8ff', '#45a5eb'] : ['#ff9092', '#fe4178'];
+      box(c, 232, 666, 816 * b.hp / b.maxHp, 17, 9, gradient(c, 666, 17, ...barColors));
+    }
     for (let i = 1; i < b.phaseCount; i++) box(c, 230 + 816 * i / b.phaseCount, 664, 5, 21, 2, ink);
     box(c, 606, 640, 148, 9, 4, '#ecdbe0');
     if (b.stagger) box(c, 606, 640, 148 * clamp(b.stagger / 8, 0, 1), 9, 4, '#f9b04e');
     label(c, '破防', 590, 645, 17, ink, 'right');
   }
+}
+
+const STAR_PALETTE = {
+  flame: { core: '#ff6433', glow: '#ff8a477a', badge: '烈焰' },
+  sword: { core: '#27cf95', glow: '#4ce8b47a', badge: '宝剑' },
+  ice: { core: '#3ec4ff', glow: '#6adeff7a', badge: '寒冰' },
+  hammer: { core: '#ffa426', glow: '#ffc2477a', badge: '巨锤' },
+};
+
+function drawAbilityStar(c, item, time, alpha) {
+  const x = item.x + ((item.prevX ?? item.x) - item.x) * (1 - alpha);
+  const y = item.y + ((item.prevY ?? item.y) - item.y) * (1 - alpha);
+  const cx = x + item.w / 2;
+  const cy = y + item.h / 2 + Math.sin(time * 6 + item.x * 0.03) * 2.5;
+  const pal = STAR_PALETTE[item.ability] ?? STAR_PALETTE.flame;
+  const pulse = 1 + 0.08 * Math.sin(time * 7);
+  c.save();
+  if (item.ttl < 3 && Math.floor(time * 10) % 2 === 0) c.globalAlpha = 0.42;
+  oval(c, cx, cy, 28 * pulse, 28 * pulse, pal.glow);
+  oval(c, cx, cy, 22 * pulse, 22 * pulse, '#fff9e2cf', '#f0a934', 2.6);
+  star(c, cx, cy, 19 * pulse, '#ffe570', '#cf7328', 2, time * 1.6);
+  oval(c, cx, cy, 12.5, 12.5, pal.core, '#fffef4', 2);
+  if (item.ability === 'flame') {
+    path(c, '#fff48f', null, 0, [cx - 5, cy + 5], [cx - 2, cy - 7], [cx + 1, cy - 1], [cx + 4, cy - 8], [cx + 6, cy + 5]);
+  } else if (item.ability === 'sword') {
+    path(c, '#ffffff', ink, 1.3, [cx - 2.4, cy + 3], [cx - 2.4, cy - 6], [cx, cy - 9], [cx + 2.4, cy - 6], [cx + 2.4, cy + 3]);
+    box(c, cx - 6, cy + 2, 12, 3, 1.5, gold, ink, 1.1);
+  } else if (item.ability === 'ice') {
+    star(c, cx, cy, 7.5, '#ffffff', '#2677b8', 1.2, time * 0.8, 4);
+  } else {
+    box(c, cx - 1.6, cy - 1, 3.2, 9, 1, '#fff3cf', ink, 1.1);
+    box(c, cx - 7, cy - 7, 14, 7.2, 2, '#ffe885', ink, 1.3);
+  }
+  oval(c, cx - 9, cy - 11, 5.4, 2.5, '#ffffffd8', null, 0, -0.55);
+  sparkle(c, cx + Math.cos(time * 3) * 23, cy + Math.sin(time * 3) * 23, 5.5);
+  label(c, pal.badge, cx, cy - 30, 14, ink, 'center', cream, 4);
+  c.restore();
+}
+
+function drawBossShield(c, b, time, alpha) {
+  if (!b?.shielded) return;
+  const x = b.x + ((b.prevX ?? b.x) - b.x) * (1 - alpha);
+  const y = b.y + ((b.prevY ?? b.y) - b.y) * (1 - alpha);
+  const cx = x + b.w / 2, cy = y + b.h / 2;
+  const rx = Math.max(70, b.w * 0.72) + Math.sin(time * 5) * 4;
+  const ry = Math.max(70, b.h * 0.68) + Math.cos(time * 5) * 4;
+  c.save();
+  const g = c.createRadialGradient(cx, cy, Math.min(rx, ry) * 0.25, cx, cy, Math.max(rx, ry));
+  g.addColorStop(0, '#ffffff08');
+  g.addColorStop(0.68, '#7ae7ff3b');
+  g.addColorStop(1, '#ff7AD975');
+  oval(c, cx, cy, rx, ry, g, '#8cf0ff', 4);
+  c.setLineDash([12, 9]);
+  oval(c, cx, cy, rx + 7, ry + 7, null, '#ffe77a', 2.6);
+  c.setLineDash([]);
+  for (let i = 0; i < 4; i++) {
+    const a = time * 1.9 + i * PI / 2;
+    sparkle(c, cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 8, '#fff9d6');
+  }
+  if (b.shieldLabel) label(c, b.shieldLabel, cx, cy - ry - 16, 17, '#27689e', 'center', cream, 5);
+  c.restore();
+}
+
+function drawBossMechanism(c, mech, time, loaded = false) {
+  if (!mech || (mech.active === false && !mech.lit)) return;
+  const { x, y, w, h, kind } = mech;
+  if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return;
+  const cx = x + w / 2, cy = y + h / 2;
+  const pulse = 1 + 0.1 * Math.sin(time * 7);
+  c.save();
+  if (kind === 'mouth') {
+    const r = Math.min(w, h) * 0.48 * pulse;
+    oval(c, cx, cy, r * 1.25, r * 1.25, '#ff4da238', '#ffd94a', 3.5);
+    oval(c, cx, cy, r * 0.88, r * 0.88, '#ff2e9326', '#ff4da2', 3);
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2 + Math.sin(time * 3) * 0.12;
+      const dist = r * (1.28 - (time * 1.9 % 0.45));
+      local(c, cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, 1, a + PI);
+      path(c, gold, ink, 1.8, [8, 0], [-5, -6], [-2, 0], [-5, 6]);
+      c.restore();
+    }
+  } else if (kind === 'hat') {
+    const gleam = Number.isFinite(mech.gleam) ? mech.gleam : 0;
+    if (gleam > 0) oval(c, cx, cy, w * 0.68 * pulse, h * 0.68 * pulse, '#ffe87566');
+    box(c, x - w * 0.12, y + h * 0.72, w * 1.24, h * 0.24, 8, '#372a5c', ink, 3);
+    box(c, x + w * 0.08, y + h * 0.12, w * 0.84, h * 0.66, [12, 12, 4, 4], '#4b3b78', ink, 3);
+    box(c, x + w * 0.09, y + h * 0.54, w * 0.82, h * 0.16, 4, '#eb4c89', ink, 2);
+    star(c, cx, y + h * 0.62, Math.min(w, h) * 0.14, gold, ink, 1.6);
+    if (gleam > 0) {
+      local(c, cx, y + 4, 1, Math.sin(time * 9) * 0.22);
+      box(c, -3, -16, 6, 18, 2, gold, ink, 2);
+      oval(c, -8, -20, 7, 5, null, gold, 3);
+      oval(c, 8, -20, 7, 5, null, gold, 3);
+      c.restore();
+      sparkle(c, cx - w * 0.36, y + 6, 9, '#fff7b2');
+      sparkle(c, cx + w * 0.38, y + 12, 11, '#ffe45e');
+    }
+  } else if (kind === 'switch') {
+    const lit = !!mech.lit;
+    if (lit) {
+      path(c, gradient(c, y - 190, 190 + h, '#ffe97505', '#ffe46b88'), null, 0,
+        [cx - w * 0.95, y - 190], [cx + w * 0.95, y - 190], [cx + w * 0.38, y + h * 0.5], [cx - w * 0.38, y + h * 0.5]);
+    }
+    box(c, x + w * 0.14, y + h * 0.68, w * 0.72, h * 0.28, 7, '#6b5a8e', ink, 2.6);
+    const r = Math.min(w, h) * 0.36 * (lit ? pulse : 1);
+    oval(c, cx, cy - 2, r * 1.35, r * 1.35, lit ? '#ffe66d66' : '#73e5ff38');
+    oval(c, cx, cy - 2, r, r, lit ? '#ffd94a' : '#74e6ff', ink, 2.8);
+    star(c, cx, cy - 2, r * 0.58, '#fffef0', lit ? '#d47a2a' : '#2f7ab8', 1.5, time * (lit ? 3 : 0.7));
+  } else if (kind === 'cannon') {
+    const angle = Number.isFinite(mech.aimAngle) ? mech.aimAngle : -PI / 3;
+    const aimColor = mech.lit ? '#72f5b4' : '#ffe46b';
+    local(c, cx, cy);
+    if (mech.lit) oval(c, 0, 0, w * 0.72 * pulse, h * 0.72 * pulse, '#72f5b445');
+    oval(c, 0, h * 0.3, w * 0.46, h * 0.2, '#8b4e5e', ink, 3.5);
+    c.save();
+    c.rotate(angle);
+    c.setLineDash([8, 11]);
+    path(c, null, aimColor, 4.5, [42, 0], [215, 0]);
+    c.setLineDash([]);
+    path(c, mech.lit ? '#72f5b4' : gold, ink, 2.4, [198, -12], [228, 0], [198, 12], [204, 0]);
+    box(c, -30, -24, 72, 48, 15, '#d68938', ink, 3.5);
+    box(c, -22, -18, 54, 8, 4, '#ffd778');
+    box(c, 26, -30, 18, 60, 6, gold, ink, 3.2);
+    star(c, -2, 0, 17, loaded ? pink : '#fff4b8', ink, 2.2);
+    c.restore();
+    oval(c, 0, h * 0.22, 16, 16, '#ffb84d', ink, 3);
+    c.restore();
+  } else if (kind === 'hatch') {
+    const r = Math.min(w, h) * 0.46 * pulse;
+    oval(c, cx, cy, r * 1.22, r * 1.22, '#ff4d8838', '#ffd94a', 3);
+    c.setLineDash([7, 6]);
+    oval(c, cx, cy, r * 0.85, r * 0.85, null, '#ff5995', 2.6);
+    c.setLineDash([]);
+    path(c, null, '#fff8dc', 2.4, [cx - r * 1.3, cy], [cx - r * 0.45, cy]);
+    path(c, null, '#fff8dc', 2.4, [cx + r * 0.45, cy], [cx + r * 1.3, cy]);
+    path(c, null, '#fff8dc', 2.4, [cx, cy - r * 1.3], [cx, cy - r * 0.45]);
+    path(c, null, '#fff8dc', 2.4, [cx, cy + r * 0.45], [cx, cy + r * 1.3]);
+    oval(c, cx, cy, r * 0.36, r * 0.36, '#ff4b8b', '#fff6cf', 2);
+  } else if (kind === 'orb') {
+    const lit = !!mech.lit;
+    const r = Math.min(w, h) * 0.42 * (lit ? pulse : 1);
+    oval(c, cx, cy, r * 1.45, r * 1.45, lit ? '#ffe66b75' : '#8c63eb42');
+    oval(c, cx, cy, r, r, lit ? '#ffd94a' : '#6544b0', lit ? '#fff8d4' : '#cbb5ff', 3);
+    star(c, cx, cy, r * 0.68, lit ? '#fffdf0' : '#c7b0ff', ink, 1.8, time * (lit ? 3.4 : -0.9));
+    if (lit) {
+      for (let i = 0; i < 4; i++) {
+        const a = time * 2.6 + i * PI / 2;
+        sparkle(c, cx + Math.cos(a) * r * 1.28, cy + Math.sin(a) * r * 1.28, 6.5, '#fff9cc');
+      }
+    }
+  }
+  if (mech.label) label(c, mech.label, cx, y - 16, 17, ink, 'center', cream, 5);
+  c.restore();
 }
 
 function prep(canvas) {
@@ -905,20 +1074,58 @@ export class Renderer {
     const x = a.x + ((a.prevX ?? a.x) - a.x) * (1 - alpha);
     const y = a.y + ((a.prevY ?? a.y) - a.y) * (1 - alpha);
     const { w, h } = a;
+    const cx = x + w / 2, cy = y + h / 2;
     const color = tint[a.tag] ?? pink;
-    if (a.isPinkParry || a.tag === 'super_pink_star') halo(c, x + w / 2, y + h / 2, w / 2, time);
+    if (a.isPinkParry || a.tag === 'super_pink_star') halo(c, cx, cy, w / 2, time);
     if (a.isPinkParry || a.spriteKey || a.tag === 'super_pink_star') {
       this.drawSprite(c, a.spriteKey ?? 'prop_pink_parry_star', { x, y, w, h }, { ...a, anchor: 'center', time });
+    } else if (a.move === 'air_puff') {
+      oval(c, cx, cy, w * 0.46, h * 0.44, '#e6fbffd8', '#62b8e8', 2.8);
+      oval(c, cx - w * 0.1, cy - h * 0.12, w * 0.18, h * 0.14, '#ffffff');
+    } else if (a.move === 'sword_wheel' || a.move === 'spin_cleave') {
+      local(c, cx, cy, 1, time * 16);
+      oval(c, 0, 0, w * 0.47, h * 0.43, '#66e2ae38', '#fff8c2', 4.5);
+      oval(c, 0, 0, w * 0.39, h * 0.34, null, '#46d89c', 3.5);
+      sparkle(c, w * 0.42, 0, 9, '#fff9c7');
+      sparkle(c, -w * 0.42, 0, 9, '#fff9c7');
+      c.restore();
+    } else if (a.move === 'pogo_slash') {
+      local(c, cx, cy);
+      path(c, '#66e2aec4', '#fffef0', 3.8, [-w * 0.46, -h * 0.35],
+        [-w * 0.35, h * 0.55, w * 0.35, h * 0.55, w * 0.46, -h * 0.35],
+        [w * 0.2, h * 0.15, -w * 0.2, h * 0.15, -w * 0.46, -h * 0.35]);
+      c.restore();
+    } else if (a.move === 'ice_ring') {
+      oval(c, cx, cy, w * 0.46, h * 0.45, '#8ceeff38', '#d9fbff', 3.5);
+      for (let i = 0; i < 6; i++) {
+        const ang = time * 6 + i * TAU / 6;
+        star(c, cx + Math.cos(ang) * w * 0.4, cy + Math.sin(ang) * h * 0.38, 8, '#ffffff', '#3ca4e8', 1.5, ang, 4);
+      }
+    } else if (a.move === 'ice_lance') {
+      local(c, cx, cy); c.scale(a.facing ?? 1, 1);
+      path(c, '#8ceeffd9', '#ffffff', 3.2, [-w * 0.46, -h * 0.24], [w * 0.15, -h * 0.36],
+        [w * 0.5, 0], [w * 0.15, h * 0.36], [-w * 0.46, h * 0.24]);
+      c.restore();
+    } else if (a.move === 'flame_dash' || a.move === 'flamethrower') {
+      const dragon = w >= 45 && a.move === 'flamethrower' || w >= 110;
+      oval(c, cx, cy, w * 0.48, h * 0.44, dragon ? '#5eeeffb8' : '#ff7b36c4', '#fff5b5', 3);
+      oval(c, cx, cy, w * 0.28, h * 0.24, '#fff799');
+    } else if (a.move === 'hammer_wheel' || a.move === 'grand_hammer') {
+      const grand = a.move === 'grand_hammer';
+      local(c, cx, cy, 1, grand ? 0 : time * 14);
+      oval(c, 0, 0, w * 0.47, h * 0.45, grand ? '#ff6a3358' : '#ffb93845', '#fff2a6', 5);
+      star(c, 0, 0, Math.min(w, h) * 0.28, grand ? '#ff7938' : gold, '#fff8dc', 2.4, time * 8);
+      c.restore();
     } else if (a.kind === 'melee' && a.team === 'hostile') {
       box(c, x, y, w, h, 17, gradient(c, y, h, '#ff528d6e', '#ff8338', '#ffda44'), '#fff1b7', 6);
-      for (let i = 0; i < 5; i++) sparkle(c, x + w / 2, y + h * (i + 0.5) / 5, 23);
+      for (let i = 0; i < 5; i++) sparkle(c, cx, y + h * (i + 0.5) / 5, 23);
     } else if (a.kind === 'melee') {
-      local(c, x + w / 2, y + h / 2); c.scale(a.facing ?? 1, 1);
+      local(c, cx, cy); c.scale(a.facing ?? 1, 1);
       path(c, color + 'b3', '#fffef2', 4, [-w / 2, -h / 2], [w * 0.87, -h * 0.41, w * 0.82, h / 2, -w / 2, h / 2],
         [w * 0.36, h / 3, w * 0.34, -h / 3, -w / 2, -h / 2]);
       c.restore();
     } else {
-      local(c, x + w / 2, y + h / 2, 1, time * 5);
+      local(c, cx, cy, 1, time * 5);
       star(c, 0, 0, w / 2, color, a.team === 'hostile' ? ink : '#fffce8', 3, 0, 7);
       oval(c, 0, 0, w / 5, h / 5, '#fff7c6'); c.restore();
     }
@@ -959,12 +1166,17 @@ export class Renderer {
         scaleX: item.kind === 'coin' ? 0.8 + 0.2 * Math.sin(time * 4 + item.x) : 1,
       });
     }
+    for (const s of world.abilityStars ?? []) if (!s.dead && visible(s)) drawAbilityStar(c, s, time, alpha);
     for (const a of r.traps) if (!a.dead && visible(a)) this.attack(c, a, time, alpha);
     for (const e of r.enemies) if (!e.dead && visible(e)) this.actor(c, e, time, alpha, 65);
     for (const cannon of r.cannons) if (visible(cannon)) drawCannon(c, cannon, world.player.cannonId === cannon.id);
     if (world.boss) {
       for (const m of world.boss.telegraphs) telegraph(c, m);
       this.actor(c, world.boss.body, time, alpha, 226);
+      drawBossShield(c, world.boss.body, time, alpha);
+      for (const mech of world.boss.mechanisms ?? []) {
+        drawBossMechanism(c, mech, time, world.player.cannonId === mech.id);
+      }
     }
     if (!world.player.cannonId) this.actor(c, world.player, time, alpha, 79);
     for (const a of world.attacks) if (!a.dead && visible(a)) this.attack(c, a, time, alpha);

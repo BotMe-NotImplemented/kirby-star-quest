@@ -81,6 +81,10 @@
     <symbol id="i-play" viewBox="0 0 24 24">
       <path d="M6 4q0-2 2-1l13 8q2 1 0 2L8 21q-2 1-2-1Z" fill="currentColor" stroke="none"/>
     </symbol>
+    <symbol id="i-key" viewBox="0 0 28 28">
+      <rect x="2.5" y="6" width="23" height="16" rx="3.5" fill="#fff4cf" stroke="currentColor" stroke-width="2.1"/>
+      <path d="M6.5 11h2M11.5 11h2M16.5 11h2M21.5 11h0.2M6.5 15h2M19.5 15h2M9.5 18.5h9" stroke="currentColor" stroke-width="2.2"/>
+    </symbol>
   </svg>
   <main class="shell" id="game">
     <h1 class="sr-only">星之卡比 · 梦星大冒险</h1>
@@ -92,6 +96,7 @@
       <nav class="toolbar-actions" aria-label="营地和游戏设置">
         <button type="button" class="pill" data-action="workshop"><svg class="icon"><use href="#i-tent"/></svg>营地工坊</button>
         <button type="button" class="pill" data-action="gallery"><svg class="icon"><use href="#i-book"/></svg>扭蛋图鉴</button>
+        <button type="button" class="pill" data-action="keys"><svg class="icon"><use href="#i-key"/></svg>键位设置</button>
         <button type="button" class="round" id="bgm" data-action="bgm" aria-label="背景音乐" aria-pressed="true" title="背景音乐 (B)"><svg class="icon"><use href="#i-music"/></svg></button>
         <button type="button" class="round" id="sound" data-action="sound" aria-label="静音" aria-pressed="false" title="静音 (M)"><svg class="icon"><use href="#i-sound"/></svg></button>
         <button type="button" class="round" data-action="help" aria-label="操作说明" title="操作说明 (?)"><svg class="icon"><use href="#i-help"/></svg></button>
@@ -122,18 +127,20 @@
       <div>
         <button data-control="left" aria-label="向左">◀</button>
         <button data-control="right" aria-label="向右">▶</button>
-        <button data-control="down" aria-label="吞下或下蹲">↓</button>
+        <button data-control="down" aria-label="下蹲">↓</button>
         <button data-control="up" aria-label="进门">↑</button>
       </div>
       <div>
-        <button data-control="drop">丢弃</button>
+        <button data-control="drop">吐出</button>
         <button data-control="slide">滑铲</button>
-        <button data-control="action">吸入</button>
+        <button data-control="inhale">吸入</button>
+        <button data-control="attack">攻击</button>
         <button data-control="jump">跳跃</button>
       </div>
     </div>
     <footer class="hints">
       <div class="key-guide" id="guide"></div>
+      <button type="button" class="text-btn" data-action="keys"><svg class="icon"><use href="#i-key"/></svg>键位设置</button>
       <button type="button" class="text-btn" data-action="help"><svg class="icon"><use href="#i-help"/></svg>操作说明</button>
       <button type="button" class="text-btn" id="fullscreen" data-action="fullscreen"><svg class="icon"><use href="#i-expand"/></svg>全屏</button>
     </footer>

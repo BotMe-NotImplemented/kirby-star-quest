@@ -1,7 +1,7 @@
 export const VIEW = Object.freeze({ width: 1280, height: 720 });
 export const DT = 1 / 60;
 export const RULES = Object.freeze({
-  gravity: 2060, maxFall: 990, runSpeed: 338, groundAccel: 3200, airAccel: 1950,
+  gravity: 2060, maxFall: 990, runSpeed: 338, groundAccel: 4800, airAccel: 1950,
   jumpSpeed: 750, jumpCut: 0.46, puffSpeed: 465, floatFall: 205,
   coyote: 0.1, jumpBuffer: 0.13, dropTime: 0.22,
   maxHearts: 5, maxAirPuffs: 3, upgradedAirPuffs: 4,
