@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff4da">
+  <title>星之卡比 · 梦星大冒险</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffcf3d' stroke='%23935564' stroke-width='2' d='M16 2l5 9 10 2-8 7 2 10-9-5-9 5 2-10-8-7 10-2z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles/main.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-star" viewBox="0 0 32 32">
+      <path d="M16 2.5 20.6 11 30 12.5 23.1 19.4 24.8 29 16 24.4 7.2 29 8.9 19.4 2 12.5 11.4 11Z"/>
+    </symbol>
+    <symbol id="i-coin" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="15.5" fill="#ffb526" stroke="#ae602d" stroke-width="2.2"/>
+      <circle cx="18" cy="17" r="12.5" fill="#ffe259" stroke="#fff1a0" stroke-width="2"/>
+      <use href="#i-star" x="7" y="6" width="22" height="22" fill="#f49421" stroke="#ed8622" stroke-width="1.2"/>
+      <path d="M7 6l1.5 3L12 10l-3.5 1L7 15l-1-4-4-1 4-1z" fill="#fff" stroke="none"/>
+    </symbol>
+    <symbol id="i-ball" viewBox="0 0 36 36">
+      <g transform="rotate(18 18 18)" stroke="#674261" stroke-width="2">
+        <circle cx="18" cy="18" r="15.4" fill="#a6eaff"/>
+        <use href="#i-star" x="10" y="5" width="16" height="16" fill="#ffcf47" stroke="#e28c30"/>
+        <path d="M3 19a15 15 0 0 0 30 0" fill="#ff638f"/>
+        <rect x="2" y="16" width="32" height="5" rx="2.3" fill="#fff9e7"/>
+        <path d="M8 12l3-4" stroke="#fff" stroke-width="3"/>
+      </g>
+    </symbol>
+    <symbol id="i-tent" viewBox="0 0 36 36">
+      <g stroke="#70465a" stroke-width="2.1">
+        <path d="M15 13V2l12 3-12 4" fill="#ff6390"/>
+        <path d="M2 30 14 11 25 12 34 30Z" fill="#ff8867"/>
+        <path d="M2 30 14 11 25 30Z" fill="#ffe277"/>
+        <path d="M8 30l6-11 6 11Z" fill="#5fc9d8"/>
+        <path d="M1 31h34" stroke-width="2.5"/>
+      </g>
+    </symbol>
+    <symbol id="i-book" viewBox="0 0 36 36">
+      <g transform="rotate(-9 18 18)" stroke="#58426d" stroke-width="2.1">
+        <rect x="5" y="7" width="27" height="26" rx="4" fill="#fff0b2"/>
+        <rect x="5" y="3" width="27" height="26" rx="4" fill="#72d8fa"/>
+        <path d="M11 4v24M3 10h4M3 16h4M3 22h4" stroke-width="2.6"/>
+        <use href="#i-star" x="13" y="7" width="17" height="17" fill="#ffde4e" stroke="#985337"/>
+      </g>
+    </symbol>
+    <symbol id="i-scroll" viewBox="0 0 32 32">
+      <path fill="#ffe096" stroke="#955e46" stroke-width="2" d="M7 4h19v19q0 6-6 6H5l4-5V9H4Q2 4 7 4z"/>
+      <path fill="none" stroke="#955e46" stroke-width="2" d="M6 22h14q-3 7 2 7M13 10h9m-9 5h7"/>
+    </symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24">
+      <path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/>
+      <path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>
+    </symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24">
+      <path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/>
+      <path d="m17 10 5 5m0-5-5 5"/>
+    </symbol>
+    <symbol id="i-music" viewBox="0 0 24 24">
+      <path d="M9 18V6l11-3v12M9 10l11-3"/>
+      <ellipse cx="6" cy="18" rx="3" ry="2.6" fill="currentColor"/>
+      <ellipse cx="17" cy="15" rx="3" ry="2.6" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-help" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.5"/>
+      <path d="M9 9a3.2 3.2 0 1 1 5 3c-1 .7-2 1.2-2 2m0 3.3v.1"/>
+    </symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6M9 20H3v-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18" stroke-width="3"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 10-11" stroke-width="3.2"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke-width="3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 36 36">
+      <path d="M8 32V4" stroke="#6f455e" stroke-width="3.3"/>
+      <path d="M8 5q6-4 13 0t11 0l-4 8 4 7q-6 4-12 0T8 19Z" fill="#ff5e8b" stroke="#873c5b" stroke-width="2"/>
+      <use href="#i-star" x="12" y="7" width="10" height="10" fill="#fff598" stroke="none"/>
+      <circle cx="8" cy="3" r="2.6" fill="#ffbe36" stroke="none"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <path d="M6 4q0-2 2-1l13 8q2 1 0 2L8 21q-2 1-2-1Z" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-key" viewBox="0 0 28 28">
+      <rect x="2.5" y="6" width="23" height="16" rx="3.5" fill="#fff4cf" stroke="currentColor" stroke-width="2.1"/>
+      <path d="M6.5 11h2M11.5 11h2M16.5 11h2M21.5 11h0.2M6.5 15h2M19.5 15h2M9.5 18.5h9" stroke="currentColor" stroke-width="2.2"/>
+    </symbol>
+  </svg>
+  <main class="shell" id="game">
+    <h1 class="sr-only">星之卡比 · 梦星大冒险</h1>
+    <header class="toolbar">
+      <div class="wallet" aria-label="营地库存">
+        <span title="噗噗星星币"><svg class="icon"><use href="#i-coin"/></svg><b id="coin-total">0</b></span>
+        <span title="神秘扭蛋球"><svg class="icon"><use href="#i-ball"/></svg><b id="capsule-total">0</b></span>
+      </div>
+      <nav class="toolbar-actions" aria-label="营地和游戏设置">
+        <button type="button" class="pill" data-action="workshop"><svg class="icon"><use href="#i-tent"/></svg>营地工坊</button>
+        <button type="button" class="pill" data-action="gallery"><svg class="icon"><use href="#i-book"/></svg>扭蛋图鉴</button>
+        <button type="button" class="pill" data-action="keys"><svg class="icon"><use href="#i-key"/></svg>键位设置</button>
+        <button type="button" class="round" id="bgm" data-action="bgm" aria-label="背景音乐" aria-pressed="true" title="背景音乐 (B)"><svg class="icon"><use href="#i-music"/></svg></button>
+        <button type="button" class="round" id="sound" data-action="sound" aria-label="静音" aria-pressed="false" title="静音 (M)"><svg class="icon"><use href="#i-sound"/></svg></button>
+        <button type="button" class="round" data-action="help" aria-label="操作说明" title="操作说明 (?)"><svg class="icon"><use href="#i-help"/></svg></button>
+      </nav>
+    </header>
+    <div class="frame">
+      <div class="viewport">
+        <canvas id="scene" width="1280" height="720" tabindex="-1" aria-label="星之卡比 · 梦星大冒险游戏画面">需要支持 Canvas 2D 的浏览器。</canvas>
+        <button type="button" class="round pause" data-action="pause" title="暂停 (Esc)" aria-label="暂停游戏" hidden><svg class="icon"><use href="#i-pause"/></svg></button>
+        <div id="notice" role="status" hidden></div>
+      </div>
+      <section id="map" class="map" aria-labelledby="map-heading">
+        <div class="map-heading">
+          <svg class="icon"><use href="#i-flag"/></svg>
+          <h2 id="map-heading">选择关卡</h2>
+          <span class="seam"></span>
+          <span class="completion" id="completion">已通关 0 / 4</span>
+        </div>
+        <div class="stages" id="stages" role="group" aria-label="四座梦星岛"></div>
+        <button class="primary start" data-action="start" type="button">
+          <svg class="icon"><use href="#i-play"/></svg>
+          <span>开始冒险</span>
+          <kbd>Enter</kbd>
+        </button>
+      </section>
+    </div>
+    <div class="touch" aria-label="触屏操作" hidden>
+      <div>
+        <button data-control="left" aria-label="向左">◀</button>
+        <button data-control="right" aria-label="向右">▶</button>
+        <button data-control="down" aria-label="下蹲">↓</button>
+        <button data-control="up" aria-label="进门">↑</button>
+      </div>
+      <div>
+        <button data-control="drop">吐出</button>
+        <button data-control="slide">滑铲</button>
+        <button data-control="inhale">吸入</button>
+        <button data-control="attack">攻击</button>
+        <button data-control="jump">跳跃</button>
+      </div>
+    </div>
+    <footer class="hints">
+      <div class="key-guide" id="guide"></div>
+      <button type="button" class="text-btn" data-action="keys"><svg class="icon"><use href="#i-key"/></svg>键位设置</button>
+      <button type="button" class="text-btn" data-action="help"><svg class="icon"><use href="#i-help"/></svg>操作说明</button>
+      <button type="button" class="text-btn" id="fullscreen" data-action="fullscreen"><svg class="icon"><use href="#i-expand"/></svg>全屏</button>
+    </footer>
+    <dialog id="dialog" aria-labelledby="dialog-heading">
+      <div class="paper">
+        <button type="button" data-action="back" class="round close" aria-label="返回"><svg class="icon"><use href="#i-close"/></svg></button>
+        <div id="dialog-body"></div>
+      </div>
+    </dialog>
+    <noscript>请启用 JavaScript，和星之卡比一起出发！</noscript>
+  </main>
+</body>
+</html>
