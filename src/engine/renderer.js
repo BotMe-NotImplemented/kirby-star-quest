@@ -82,46 +82,107 @@ function flower(c, x, y, s, color = '#fffde3') {
   oval(c, 0, 0, 4.5, 4.5, '#ffae3c'); c.restore();
 }
 
-function starPuff(c, pose, time) {
-  const line = '#884360';
+function starPuff(c, pose, time, kind) {
+  const line = '#3a1424';
   const stride = pose === 'run' ? Math.sin(time * 21) * 4 : 0;
   const lifted = ['jump', 'puff', 'launch'].includes(pose);
+  const puff = pose === 'puff', inhale = pose === 'inhale';
+  const rx = pose === 'mouthful' ? 40 : puff ? 38 : 34;
+  const skin = c.createRadialGradient(37, 35, 2, 40, 42, 51);
+  skin.addColorStop(0, '#ffd0e4');
+  skin.addColorStop(0.66, '#ff94be');
+  skin.addColorStop(0.92, '#e65c92');
+  skin.addColorStop(1, '#ffb5d2');
+
   for (const side of [-1, 1]) {
-    const shoeX = 50 + side * (18 + stride);
-    const shoeY = lifted ? 88 + side * 3 : 91;
-    oval(c, shoeX, shoeY, 14, 8, '#df3658', line, 2, side * 0.12);
-    oval(c, shoeX - 3, shoeY - 3, 4, 1.5, '#ffb1ab');
-    oval(c, 50 + side * 34, lifted ? 50 : 63, 11, 8, '#f884ae', line, 2, side * 0.5);
+    local(c, 50 + side * (puff ? 15 : 21 + stride), lifted ? 85 : 89,
+      puff ? 0.8 : 1, side * (lifted ? 0.55 : -0.22));
+    oval(c, 0, 0, 17, 9.5, gradient(c, -10, 20, '#ff5363', '#e81c38', '#9e0b22'), line, 1.7);
+    oval(c, side * 7, -5, 4, 1.6, '#ff8293');
+    c.restore();
   }
-  oval(c, 50, 55, 34, 36, gradient(c, 18, 74, '#ffd8e7', '#ff8dbd'), line, 2.5);
-  star(c, 50, 24, 11, '#ffe67f', '#bc6c73', 2, 0.12);
-  for (const side of [-1, 1]) {
-    oval(c, 50 + side * 11, 53, 2.8, 3.6, line);
-    oval(c, 50 + side * 21, 62, 6.5, 3.5, '#e96198');
-    sparkle(c, 50 + side * 22, 61, 2.4, '#ffe6f0');
+  const handY = lifted ? 42 : 54;
+  const hand = y => gradient(c, y - 9, 19, '#ffd0e4', '#ff94be', '#e65c92');
+  oval(c, 83, handY, 12, 8, hand(handY), line, 1.7, -0.7);
+  oval(c, 50, 54, rx, puff ? 38 : 34, skin, line, 1.8);
+  kirbyGear(c, kind);
+  local(c, 17, handY, 1, lifted ? 0.85 : 0.32);
+  c.beginPath();
+  c.moveTo(9, -8);
+  c.bezierCurveTo(-19, -16, -19, 16, 9, 8);
+  paint(c, hand(0), line, 1.7);
+  c.restore();
+
+  const eyeY = inhale ? 42 : 49;
+  const blue = gradient(c, eyeY + 2, 6, '#1238b8', '#2e86ff', '#70c4ff');
+  for (const x of [54, 68]) {
+    const r = x === 54 ? 4 : 3.1;
+    oval(c, x, eyeY, r, 9.3, '#140b1a');
+    oval(c, x, eyeY + 4.8, r * 0.74, 3.3, blue);
+    oval(c, x, eyeY - 4, r * 0.56, 3.8, '#fff');
   }
-  if (pose === 'inhale') oval(c, 50, 68, 8, 7, '#822f5e');
-  else if (pose === 'mouthful') star(c, 50, 67, 7, gold, line, 1.5);
-  else path(c, null, line, 2, [44, 64], [50, 72, 56, 64]);
+  oval(c, 45, eyeY + 9, 5.5, 2.6, '#ff4a82');
+  oval(c, 75, eyeY + 8, 4.1, 2.4, '#ff4a82');
+  if (inhale) {
+    oval(c, 65, 66, 13, 14, '#74102e', line, 1.5);
+    oval(c, 65, 75, 8, 3.5, '#ff6d96');
+  } else if (puff || pose === 'mouthful') {
+    path(c, null, line, 1.5, [56, 61], [58, 65, 61, 61], [64, 65, 66, 61]);
+  } else {
+    path(c, '#74102e', line, 1.2, [55, 61], [61, 63, 67, 61], [65, 74, 57, 74, 55, 61]);
+    oval(c, 61, 67.5, 3.5, 2, '#ff86a2');
+  }
+}
+
+function heldItem(c, kind, x, y, turn, scale = 1) {
+  local(c, x, y, scale, turn);
+  box(c, -3, -22, 6, 39, 2, '#b15b46', ink, 2);
+  if (kind === 'sword') {
+    path(c, '#d7fafa', ink, 2.5, [-7, -10], [-7, -43], [0, -55], [7, -43], [7, -10]);
+    path(c, '#7bcee1', null, 0, [0, -51], [5, -42], [5, -10], [0, -10]);
+    box(c, -13, -12, 26, 6, 3, gold, ink, 2);
+  } else {
+    box(c, -23, -42, 46, 29, 5, '#d07b36', ink, 2.7);
+    for (const x of [-19, 12]) box(c, x, -44, 7, 33, 2, gold, ink, 1.5);
+    star(c, 0, -26, 8, gold);
+  }
+  c.restore();
+}
+
+function kirbyGear(c, kind) {
+  const line = '#3a1424';
+  if (kind === 'hammer') {
+    path(c, '#fff', line, 1.6, [19, 38], [42, 14, 75, 29], [80, 38], [50, 24, 17, 46]);
+    for (let x = 28; x < 76; x += 10) {
+      const y = 26 + (x - 55) ** 2 / 100;
+      path(c, null, '#2475da', 4, [x, y], [x + 4, y + 5]);
+    }
+    heldItem(c, kind, 21, 52, -0.32, 0.88);
+    return;
+  }
+  if (kind === 'sword') {
+    path(c, '#12ac61', line, 1.8, [4, 35], [7, 3, 52, -4, 72, 27], [23, 38], [17, 24, 4, 35]);
+    heldItem(c, kind, 87, 63, 0.34, 0.9);
+  } else if (kind === 'flame') {
+    local(c, 0, 9);
+    accessory(c, kind);
+    c.restore();
+  } else if (kind === 'ice') {
+    for (let i = -2; i <= 2; i++) {
+      local(c, 50 + i * 10, 26 + i * i, 1, i * 0.23);
+      path(c, gradient(c, -25, 25, '#fff', '#46eaff', '#3680f8'), ink, 1.5,
+        [-5, 1], [-6, -14], [0, -29 + i * i * 2], [6, -14], [5, 1]);
+      c.restore();
+    }
+  } else return;
+  path(c, gold, line, 1.6, [20, 33], [43, 12, 74, 26], [79, 35], [49, 22, 17, 43]);
+  if (kind === 'flame') oval(c, 58, 26, 5, 6, '#f32944', line, 1.5);
 }
 
 function accessory(c, kind) {
   const color = tint[kind];
   if (!color || kind === 'neutral') return;
-  if (kind === 'sword' || kind === 'hammer') {
-    local(c, 80, 64, 1, 0.49);
-    box(c, -3, -22, 6, 39, 2, '#b15b46', ink, 2);
-    if (kind === 'sword') {
-      path(c, '#d7fafa', ink, 2.5, [-7, -10], [-7, -43], [0, -55], [7, -43], [7, -10]);
-      path(c, '#7bcee1', null, 0, [0, -51], [5, -42], [5, -10], [0, -10]);
-      box(c, -13, -12, 26, 6, 3, gold, ink, 2);
-    } else {
-      box(c, -23, -42, 46, 29, 5, '#d07b36', ink, 2.7);
-      for (const x of [-19, 12]) box(c, x, -44, 7, 33, 2, gold, ink, 1.5);
-      star(c, 0, -26, 8, gold);
-    }
-    c.restore();
-  }
+  if (kind === 'sword' || kind === 'hammer') heldItem(c, kind, 80, 64, 0.49);
   if (kind === 'flame') {
     path(c, '#ff5d32', ink, 2, [36, 20], [21, 3, 48, -4, 47, -20],
       [58, -14, 59, -6, 59, 1], [70, -4], [74, 10, 65, 20]);
@@ -796,8 +857,7 @@ export class Renderer {
       c.scale(size / 100, size / 100);
       c.translate(-50, grounded ? -100 : -50);
       if (key?.startsWith('kirby_')) {
-        starPuff(c, options.state ?? key.slice(6), time);
-        accessory(c, options.ability ?? key.slice(6));
+        starPuff(c, options.state ?? key.slice(6), time, key.slice(6));
       } else if (key?.startsWith('enemy_')) creature(c, key, time);
       else if (key?.startsWith('boss_')) bossArt(c, key, time);
       else prop(c, key);
